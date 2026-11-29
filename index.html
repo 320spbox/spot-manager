@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<!-- spot-manager v11 -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>撮影ポイント管理</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+html,body{height:100dvh;overflow:hidden;background:#090d16;color:#f1f5f9}
+body{display:flex;flex-direction:column}
+header{flex-shrink:0;background:#0f172a;color:#f8fafc;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;z-index:1000}
+header h1{font-size:15px;font-weight:700}
+.h-left{display:flex;align-items:center;gap:8px}
+.h-right{display:flex;align-items:center;gap:8px}
+.badge{font-size:11px;background:#059669;color:#fff;padding:2px 8px;border-radius:12px}
+.btn-gear{background:#1e293b;color:#e2e8f0;border:1px solid #334155;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.btn-gear:active{background:#334155}
+.btn-gear svg{width:14px;height:14px;fill:currentColor}
+
+.search-area{flex-shrink:0;background:#111827;border-bottom:1px solid #1e293b;padding:8px 12px;z-index:999}
+.search-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;font-weight:bold;color:#94a3b8}
+.sh-left{display:flex;align-items:center;gap:6px}
+.btn-sm{background:#1e293b;color:#e2e8f0;border:1px solid #334155;padding:3px 9px;border-radius:4px;font-size:11px;cursor:pointer}
+.filter-row{display:flex;gap:6px;justify-content:space-between}
+.filter-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 4px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:12px;font-weight:bold;cursor:pointer}
+.filter-btn svg{width:15px;height:15px;fill:currentColor}
+.filter-btn.active,.filter-btn.has-val{background:#2563eb;color:#fff;border-color:#3b82f6}
+.filter-options{margin-top:8px;padding:8px;background:#0f172a;border-radius:8px;border:1px solid #334155;display:none;flex-direction:column;gap:8px;max-height:36dvh;overflow-y:auto}
+.filter-options.open{display:flex}
+.chip-list{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sub-panel{padding-top:6px;border-top:1px dashed #334155;display:flex;flex-direction:column;gap:6px}
+.sub-label{font-size:11px;color:#94a3b8;font-weight:bold}
+.chip{position:relative;padding:4px 10px;border-radius:14px;font-size:12px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.chip.selected{background:#2563eb;border-color:#60a5fa;color:#fff;font-weight:bold}
+.chip.reg-open{border-color:#60a5fa;background:#1e3a8a;color:#fff}
+.chip.has-sub::after{content:"";width:6px;height:6px;border-radius:50%;background:#60a5fa;display:inline-block}
+.chip.dim{opacity:.42}
+.chip .cnt-s{font-size:10px;opacity:.85}
+.chip.del-mode{padding-right:22px;border-color:#ef4444;background:#450a0a;color:#fecaca}
+.chip .x-badge{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:bold;color:#f87171}
+.filter-ctrl{display:flex;gap:6px;align-items:center;padding-top:6px;border-top:1px solid #1e293b}
+.filter-ctrl input{flex:1;min-width:0;background:#1e293b;border:1px solid #334155;color:#f8fafc;padding:4px 8px;border-radius:5px;font-size:12px}
+.filter-ctrl button{background:#334155;color:#f1f5f9;border:1px solid #475569;padding:4px 8px;border-radius:5px;font-size:11px;cursor:pointer;white-space:nowrap}
+.filter-ctrl button.on{background:#dc2626;border-color:#f87171;color:#fff}
+.filter-ctrl button.tog-on{background:#2563eb;border-color:#60a5fa;color:#fff}
+.collapsed .filter-row,.collapsed .filter-options,.collapsed .geo-search{display:none!important}
+
+.geo-search{display:flex;gap:6px;margin-top:8px}
+.geo-search input{flex:1;background:#0f172a;border:1px solid #334155;color:#f8fafc;padding:6px 10px;border-radius:6px;font-size:13px}
+.geo-search button{background:#2563eb;color:#fff;border:none;padding:0 12px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer}
+
+#map-wrap{flex-shrink:0;position:relative;height:42dvh;min-height:90px;width:100%;background:#1e293b}
+#map{height:100%;width:100%;z-index:1}
+.hint{position:absolute;bottom:8px;left:8px;z-index:500;background:rgba(9,13,22,.85);color:#cbd5e1;font-size:11px;padding:4px 8px;border-radius:4px;pointer-events:none;border:1px solid #334155}
+
+/* 地図・一覧の境界リサイザー */
+.map-resizer{flex-shrink:0;height:18px;background:#0f172a;border-top:1px solid #334155;border-bottom:1px solid #334155;display:flex;align-items:center;justify-content:center;cursor:ns-resize;touch-action:none;user-select:none;z-index:600}
+.map-resizer::before{content:"";width:44px;height:4px;border-radius:2px;background:#475569;transition:background .15s}
+.map-resizer.dragging::before,.map-resizer:active::before{background:#38bdf8}
+
+/* 現在位置ボタン＆パルスマーカー */
+.btn-loc{position:absolute;bottom:24px;right:10px;z-index:500;width:36px;height:36px;border-radius:8px;background:rgba(15,23,42,.92);color:#38bdf8;border:1px solid #334155;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.btn-loc:active{background:#1e293b;transform:scale(0.96)}
+.btn-loc svg{width:19px;height:19px;fill:currentColor}
+.cur-loc-dot{width:16px;height:16px;background:#0ea5e9;border:2.5px solid #fff;border-radius:50%;box-shadow:0 0 8px rgba(14,165,233,.9);position:relative}
+.cur-loc-dot::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid #38bdf8;animation:loc-pulse 1.8s infinite ease-out}
+@keyframes loc-pulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.8);opacity:0}}
+
+.list-section{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:#090d16}
+.list-head{flex-shrink:0;padding:10px 14px 6px;font-size:13px;font-weight:bold;color:#cbd5e1;border-bottom:1px solid #1e293b;background:#090d16;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.list-head-left{display:flex;align-items:center;gap:8px;min-width:0}
+.list-head-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.size-quick-btn{background:#1e293b;color:#cbd5e1;border:1px solid #334155;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:bold;cursor:pointer}
+.size-quick-btn.compact{background:#1e3a8a;border-color:#60a5fa;color:#fff}
+.sort-badge{font-size:10px;font-weight:normal;color:#38bdf8;background:rgba(14,165,233,.12);border:1px solid rgba(56,189,248,.3);padding:2px 7px;border-radius:10px;white-space:nowrap}
+.card-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 90px;display:flex;flex-direction:column;gap:10px}
+
+.card{background:#111827;border-radius:10px;overflow:hidden;border:1px solid #1e293b;display:flex;min-height:135px;transition:border-color .2s}
+.card.highlighted{border:2px solid #ef4444}
+.c-left{width:40%;max-height:170px;background:#0f172a;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
+.c-left img{width:100%;height:100%;max-height:170px;object-fit:contain;background:#090d16}
+.no-img{color:#64748b;font-size:12px}
+.cnt{position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.75);color:#fff;font-size:10px;padding:2px 6px;border-radius:4px}
+.nav-arr{position:absolute;top:50%;transform:translateY(-50%);background:rgba(0,0,0,.6);color:#fff;border:none;width:24px;height:28px;font-size:14px;cursor:pointer;z-index:2}
+.nav-prev{left:0;border-radius:0 4px 4px 0}.nav-next{right:0;border-radius:4px 0 0 4px}
+
+.c-right{width:60%;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.c-top{display:flex;justify-content:space-between;align-items:flex-start;gap:4px}
+.tags{display:flex;gap:4px;flex-wrap:wrap}
+.tag{background:#1e293b;border:1px solid #334155;color:#93c5fd;font-size:10px;padding:1px 6px;border-radius:4px}
+.tag.g2{color:#6ee7b7}
+.btn-edit{background:#1e293b;color:#cbd5e1;border:1px solid #334155;width:26px;height:24px;border-radius:5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.btn-edit svg{width:13px;height:13px;fill:currentColor}
+.c-title{font-size:14px;font-weight:bold;color:#f8fafc}
+.c-meta{font-size:11px;color:#94a3b8}
+.c-dms{font-size:10px;color:#64748b;font-family:monospace}
+.c-note{font-size:11px;color:#cbd5e1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.acts{display:flex;gap:6px;align-items:center;margin-top:4px}
+.btn-l{width:32px;height:28px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.btn-l svg{width:15px;height:15px;fill:currentColor}
+.btn-pos.active{background:#dc2626;border-color:#f87171;color:#fff}
+.c-dist{font-size:10px;color:#38bdf8;background:#0f172a;border:1px solid #1e293b;padding:2px 6px;border-radius:4px;white-space:nowrap;margin-left:auto}
+.del{color:#cbd5e1;margin-left:auto}
+.c-dist + .del{margin-left:0}
+.del:active{background:#7f1d1d;border-color:#ef4444;color:#fff}
+
+/* 一覧の高さ半分＆画像縮小モード（拡大表示 #img-m は影響を受けない） */
+.card-list.compact{gap:6px;padding:8px 10px 84px}
+.card-list.compact .card{min-height:68px}
+.card-list.compact .c-left{width:24%;max-height:68px;min-height:68px}
+.card-list.compact .c-left img{max-height:68px}
+.card-list.compact .no-img{font-size:10px}
+.card-list.compact .cnt{font-size:9px;padding:1px 4px;bottom:2px;right:2px}
+.card-list.compact .nav-arr{width:18px;height:22px;font-size:12px}
+.card-list.compact .c-right{width:76%;padding:5px 8px;gap:2px}
+.card-list.compact .c-title{font-size:12.5px;line-height:1.25}
+.card-list.compact .c-meta{font-size:10px;line-height:1.2}
+.card-list.compact .c-dms{font-size:9px;line-height:1.15}
+.card-list.compact .c-note{font-size:10px;-webkit-line-clamp:1;line-height:1.2}
+.card-list.compact .tag{font-size:9px;padding:0 5px}
+.card-list.compact .acts{gap:4px;margin-top:2px}
+.card-list.compact .btn-l{width:26px;height:24px;border-radius:5px}
+.card-list.compact .btn-l svg{width:13px;height:13px}
+.card-list.compact .btn-edit{width:22px;height:20px}
+
+.fab{position:fixed;bottom:18px;right:18px;z-index:1000;background:#2563eb;color:#fff;border:none;border-radius:30px;padding:12px 18px;font-size:13px;font-weight:bold;box-shadow:0 4px 14px rgba(37,99,235,.5);cursor:pointer}
+
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:2000;overflow-y:auto;padding:14px}
+.modal.open{display:flex;justify-content:center;align-items:flex-start}
+.m-box{background:#111827;border:1px solid #334155;color:#f1f5f9;width:100%;max-width:500px;border-radius:12px;padding:16px;margin:10px 0 30px}
+.m-title{font-size:15px;font-weight:bold;margin-bottom:12px;border-bottom:1px solid #1e293b;padding-bottom:8px;color:#f8fafc}
+.fg{margin-bottom:10px}
+.fg label{display:block;font-size:12px;font-weight:bold;margin-bottom:4px;color:#94a3b8}
+.fg input,.fg textarea{width:100%;padding:8px;background:#0f172a;border:1px solid #334155;color:#f8fafc;border-radius:6px;font-size:14px}
+.chip-wrap{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.add-row{display:flex;gap:6px}.add-row input{flex:1;padding:5px 8px;font-size:12px}.add-row button{background:#334155;color:#fff;border:none;padding:0 10px;border-radius:6px;font-size:12px;cursor:pointer}
+.r2{display:flex;gap:8px}.r2>div{flex:1}
+.m-foot{display:flex;gap:8px;margin-top:16px}
+.btn-p{flex:1;background:#2563eb;color:#fff;border:none;padding:10px;border-radius:6px;font-weight:bold;cursor:pointer}
+.btn-c{background:#334155;color:#e2e8f0;border:none;padding:10px 16px;border-radius:6px;cursor:pointer}
+.prev{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.prev-item{position:relative}.prev-item img{width:60px;height:60px;object-fit:cover;border-radius:4px;border:1px solid #334155}
+.prev-del{position:absolute;top:-4px;right:-4px;background:#dc2626;color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer}
+
+/* 設定モーダル用 */
+.set-sec{background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.set-sec-title{font-size:12px;font-weight:bold;color:#93c5fd;margin-bottom:8px}
+.seg-group{display:flex;gap:6px}
+.seg-btn{flex:1;padding:8px 6px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:12px;font-weight:bold;cursor:pointer;text-align:center}
+.seg-btn.active{background:#2563eb;border-color:#60a5fa;color:#fff}
+.chk-row{display:flex;justify-content:space-between;align-items:center;padding:7px 2px;border-bottom:1px solid #1e293b;font-size:13px;cursor:pointer}
+.chk-row:last-child{border-bottom:none}
+.chk-row input[type="checkbox"]{width:18px;height:18px;accent-color:#2563eb;cursor:pointer}
+.set-sub-note{font-size:11px;color:#94a3b8;margin-top:6px;line-height:1.4}
+
+#img-m{align-items:center;justify-content:center;padding:0;background:rgba(0,0,0,.95)}
+.viewer-wrap{position:relative;width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.viewer-top{position:absolute;top:14px;left:0;right:0;text-align:center;color:#e2e8f0;font-size:13px;z-index:10}
+#viewer-img{max-width:96vw;max-height:78vh;object-fit:contain;user-select:none}
+.v-btn{position:absolute;top:50%;transform:translateY(-50%);background:rgba(30,41,59,.8);color:#fff;border:1px solid #475569;width:40px;height:48px;font-size:22px;border-radius:8px;cursor:pointer;z-index:10}
+.v-prev{left:10px}.v-next{right:10px}
+.v-close{position:absolute;bottom:24px;background:#334155;color:#fff;border:none;padding:10px 28px;border-radius:20px;font-size:14px;font-weight:bold;cursor:pointer;z-index:10}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="h-left">
+    <button class="btn-gear" id="b-set" title="アプリ設定">
+      <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+      <span>設定</span>
+    </button>
+    <h1>📍 撮影ポイント管理</h1>
+  </div>
+  <div class="h-right">
+    <span class="badge">🔒 端末内保存</span>
+  </div>
+</header>
+
+<section class="search-area" id="s-area">
+  <div class="search-header">
+    <div class="sh-left">
+      <button class="btn-sm" id="b-tgl">▲</button>
+      <span>🔍 条件で絞り込み</span>
+    </div>
+    <div>
+      <button class="btn-sm" id="b-rst">リセット</button>
+    </div>
+  </div>
+  <div class="filter-row">
+    <button class="filter-btn" data-k="g1">G1</button>
+    <button class="filter-btn" data-k="g2">G2</button>
+    <button class="filter-btn" data-k="pref" title="都道府県">
+      <svg viewBox="0 0 24 24"><path d="M19 3l-3 2-2-1-3 3-4 1-3 4-2 2 2 2 3-1 3 2 4-2 3-4 2-4-1-4z"/></svg>
+    </button>
+    <button class="filter-btn" data-k="city" title="市区町村">
+      <svg viewBox="0 0 24 24"><path d="M3 21h18v-2H3v2zm2-4h4v-4H5v4zm0-6h4V7H5v4zm6 6h4v-4h-4v4zm0-6h4V7h-4v4zm6 6h4V3h-4v14z"/></svg>
+    </button>
+    <button class="filter-btn" data-k="dir" title="方角">
+      <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm3.5 6.5l-2.2 5.3-5.3 2.2 2.2-5.3 5.3-2.2z"/></svg>
+    </button>
+  </div>
+  <div class="filter-options" id="f-opts"></div>
+  <div class="geo-search">
+    <input id="q-geo" placeholder="地名・市町村 または 度分秒座標で移動">
+    <button id="b-geo">🔍 移動</button>
+  </div>
+</section>
+
+<div id="map-wrap">
+  <div id="map"></div>
+  <div class="hint">💡 地図をタップするとピンが立ち登録できます</div>
+  <button class="btn-loc" id="b-loc" title="現在地へ移動">
+    <svg viewBox="0 0 24 24"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0013 3.06V1h-2v2.06A8.994 8.994 0 003.06 11H1v2h2.06A8.994 8.994 0 0011 20.94V23h2v-2.06A8.994 8.994 0 0020.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
+  </button>
+</div>
+<div class="map-resizer" id="map-resizer" title="上下にドラッグして地図の高さを調整"></div>
+
+<div class="list-section">
+  <div class="list-head">
+    <div class="list-head-left">
+      <button class="size-quick-btn" id="b-size-quick" title="一覧の高さを切替">表示: 大</button>
+      <span id="cnt">登録ポイント一覧 (0件)</span>
+    </div>
+    <div class="list-head-right">
+      <span class="sort-badge" id="sort-badge">📡 現在地取得中...</span>
+    </div>
+  </div>
+  <div class="card-list" id="list"></div>
+</div>
+
+<button class="fab" id="b-open">＋ 場所を登録</button>
+
+<!-- アプリ設定モーダル -->
+<div class="modal" id="set-m">
+  <div class="m-box">
+    <div class="m-title">⚙️ アプリ設定（v11）</div>
+
+    <div class="set-sec">
+      <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
+      <div class="seg-group">
+        <button type="button" class="seg-btn" id="seg-large">大（標準・画像大きめ）</button>
+        <button type="button" class="seg-btn" id="seg-small">小（高さ半分・画像小さめ）</button>
+      </div>
+      <div class="set-sub-note">※ 画像をタップしたときの拡大表示の大きさは、どちらの表示サイズでも変わりません。</div>
+    </div>
+
+    <div class="set-sec">
+      <div class="set-sec-title">一覧の右側詳細スペースに表示する情報</div>
+      <label class="chk-row"><span>ジャンルタグ（G1・G2）</span><input type="checkbox" id="chk-tags"></label>
+      <label class="chk-row"><span>都道府県・市区町村・方角</span><input type="checkbox" id="chk-meta"></label>
+      <label class="chk-row"><span>座標（度分秒表記）</span><input type="checkbox" id="chk-dms"></label>
+      <label class="chk-row"><span>備考・メモ</span><input type="checkbox" id="chk-note"></label>
+      <label class="chk-row"><span>現在地からの距離バッジ</span><input type="checkbox" id="chk-dist"></label>
+    </div>
+
+    <div class="set-sec">
+      <div class="set-sec-title">☁️ Googleドライブ同期（自分用・試験版）</div>
+      <input id="i-gcid" type="text" placeholder="OAuthクライアントID（〜.apps.googleusercontent.com）" style="width:100%;box-sizing:border-box;background:#0b1220;border:1px solid #334155;color:#e2e8f0;border-radius:6px;padding:8px;font-size:13px">
+      <div style="margin-top:8px"><button type="button" class="btn-p" id="b-sync">☁️ 同期する</button></div>
+      <div class="set-sub-note" id="drv-st">未同期</div>
+      <div class="set-sub-note">※ Driveの「撮影ポイント」フォルダに、ポイント情報と画像を保存します。スマホとPCで同じGoogleアカウントを使って、それぞれ「同期する」を押してください。</div>
+    </div>
+
+    <div class="set-sec">
+      <div class="set-sec-title">バックアップ（書き出し／読み込み）</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn-c" id="b-bk-out">📤 書き出す</button>
+        <button type="button" class="btn-c" id="b-bk-in">📥 読み込む</button>
+        <input type="file" id="f-bk-in" accept=".json,application/json" style="display:none">
+      </div>
+      <div class="set-sub-note">※ 登録したポイント・画像・選択肢・設定を1つのファイルに保存します。ブラウザのデータを消すと端末内のデータも消えるため、定期的な書き出しをおすすめします。</div>
+    </div>
+
+    <div class="m-foot">
+      <button class="btn-c" id="b-set-rst">初期値に戻す</button>
+      <button class="btn-p" id="b-set-cls">完了</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="reg-m">
+  <div class="m-box">
+    <div class="m-title" id="m-title">📍 新しい撮影ポイントを登録</div>
+    <div class="fg">
+      <label>① ジャンル1（複数選択可）</label>
+      <div class="chip-wrap" id="c-g1"></div>
+      <div class="add-row"><input id="add-g1" placeholder="新しいジャンル1"><button type="button" id="btn-add-g1">＋追加</button></div>
+    </div>
+    <div class="fg">
+      <label>② ジャンル2（複数選択可）</label>
+      <div class="chip-wrap" id="c-g2"></div>
+      <div class="add-row"><input id="add-g2" placeholder="新しいジャンル2"><button type="button" id="btn-add-g2">＋追加</button></div>
+    </div>
+    <div class="fg"><label>③ 場所の名前</label><input id="i-name" placeholder="例：〇〇展望台"></div>
+    <div class="fg">
+      <label>④ 画像（複数選択可・自動軽量圧縮）</label>
+      <input type="file" id="i-img" accept="image/*" multiple>
+      <div class="prev" id="prev"></div>
+    </div>
+    <div class="fg"><label>⑤ 参考URL（地図タップ時にGoogleマップURLを自動入力）</label><input type="url" id="i-url" placeholder="https://..."></div>
+    <div class="fg"><label>⑥ 座標（度分秒表記・地図タップで自動取得）</label><input id="i-dms" placeholder="例：35°26'02.9&quot;N 134°35'22.1&quot;E"></div>
+    <div class="r2 fg">
+      <div><label>都道府県</label><input id="i-pref"></div>
+      <div><label>市区町村</label><input id="i-city"></div>
+    </div>
+    <div class="fg">
+      <label>方角（複数選択可）</label>
+      <div class="chip-wrap" id="c-dir"></div>
+    </div>
+    <div class="fg"><label>備考・メモ</label><textarea id="i-note" rows="2"></textarea></div>
+    <div class="m-foot">
+      <button class="btn-c" id="b-cls">戻る</button>
+      <button class="btn-p" id="b-sav">保存する</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="img-m">
+  <div class="viewer-wrap" id="v-wrap">
+    <div class="viewer-top"><span id="v-cnt">1 / 1</span> 左右スワイプ / 矢印で切替</div>
+    <button class="v-btn v-prev" id="v-prev">‹</button>
+    <img id="viewer-img" alt="拡大画像">
+    <button class="v-btn v-next" id="v-next">›</button>
+    <button class="v-close" id="b-icls">✕ 閉じる</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+  const $=id=>document.getElementById(id);
+  const DEF_G1=['星','星以外'];
+  const DEF_G2=['桜','紅葉','花','電車','廃バス','モニュメント'];
+  const DIRS=['北','北東','東','南東','南','南西','西','北西'];
+
+  const DEF_APP_SETTINGS={
+    defaultSize:'large',
+    fields:{
+      tags:true,
+      meta:true,
+      dms:true,
+      note:true,
+      dist:true
+    }
+  };
+
+  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const safeUrl=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
+  const safeImg=u=>/^(data:image\/|https?:\/\/)/i.test(String(u||''))?String(u):'';
+  let appSettings={
+    defaultSize:DEF_APP_SETTINGS.defaultSize,
+    fields:{...DEF_APP_SETTINGS.fields}
+  };
+  try{
+    const savedS=JSON.parse(localStorage.getItem('spot_app_settings'));
+    if(savedS){
+      if(savedS.defaultSize==='small'||savedS.defaultSize==='large'){
+        appSettings.defaultSize=savedS.defaultSize;
+      }
+      if(savedS.fields&&typeof savedS.fields==='object'){
+        appSettings.fields={...DEF_APP_SETTINGS.fields,...savedS.fields};
+      }
+    }
+  }catch{}
+
+  let isCompactList=(appSettings.defaultSize==='small');
+
+  const saveAppSettings=()=>{
+    try{localStorage.setItem('spot_app_settings',JSON.stringify(appSettings));}catch{}
+  };
+
+  const REGIONS=[
+    {name:'北海道・東北',prefs:['北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県']},
+    {name:'関東',prefs:['茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県']},
+    {name:'中部',prefs:['新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県','静岡県','愛知県']},
+    {name:'近畿',prefs:['三重県','滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県']},
+    {name:'中国',prefs:['鳥取県','島根県','岡山県','広島県','山口県']},
+    {name:'四国',prefs:['徳島県','香川県','愛媛県','高知県']},
+    {name:'九州・沖縄',prefs:['福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県']}
+  ];
+
+  const ICONS={
+    pin:'<svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg>',
+    car:'<svg viewBox="0 0 24 24"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>',
+    globe:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm6.93 6h-2.95a15.65 15.65 0 00-1.38-3.56A8.03 8.03 0 0118.93 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.81 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.987 7.987 0 015.07 16zm2.95-8H5.07a7.987 7.987 0 014.33-3.56A15.65 15.65 0 008.02 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 01-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>',
+    edit:'<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 000-1.42l-2.34-2.34a1.003 1.003 0 00-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/></svg>',
+    trash:'<svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>'
+  };
+
+  let customOpts={g1:[],g2:[],pref:[],city:[],dir:[]};
+  let hiddenOpts={g1:[],g2:[],pref:[],city:[],dir:[]};
+  try{
+    const savedC=JSON.parse(localStorage.getItem('spot_custom_opts'));
+    if(savedC)customOpts={...customOpts,...savedC};
+    const savedH=JSON.parse(localStorage.getItem('spot_hidden_opts'));
+    if(savedH)hiddenOpts={...hiddenOpts,...savedH};
+  }catch{}
+  const saveOptPrefs=()=>{
+    try{
+      localStorage.setItem('spot_custom_opts',JSON.stringify(customOpts));
+      localStorage.setItem('spot_hidden_opts',JSON.stringify(hiddenOpts));
+    }catch{}
+  };
+
+  let db,spots=[],editId=null,imgs=[],cardImgIdx={},vImgs=[],vIdx=0;
+  let selG1=[],selG2=[],selDir=[];
+  let curK=null,delMode=false,activeRegion=null,onlyRegPref=false;
+  let flt={g1:[],g2:[],pref:[],city:[],dir:[]};
+  let map,tMark,sMarks,markersById={},activeSpotId=null;
+  let curPos=null,curLocMarker=null,curAccCircle=null,hasCenteredOnLoc=false;
+
+  const syncListSizeUI=()=>{
+    const listEl=$('list');
+    const qBtn=$('b-size-quick');
+    listEl.classList.toggle('compact',isCompactList);
+    qBtn.classList.toggle('compact',isCompactList);
+    qBtn.textContent=isCompactList?'表示: 小':'表示: 大';
+    $('seg-large').classList.toggle('active',appSettings.defaultSize==='large');
+    $('seg-small').classList.toggle('active',appSettings.defaultSize==='small');
+    $('chk-tags').checked=!!appSettings.fields.tags;
+    $('chk-meta').checked=!!appSettings.fields.meta;
+    $('chk-dms').checked=!!appSettings.fields.dms;
+    $('chk-note').checked=!!appSettings.fields.note;
+    $('chk-dist').checked=!!appSettings.fields.dist;
+  };
+
+  $('b-size-quick').onclick=()=>{
+    isCompactList=!isCompactList;
+    syncListSizeUI();
+  };
+
+  $('b-set').onclick=()=>{
+    syncListSizeUI();
+    $('set-m').classList.add('open');
+  };
+  $('b-set-cls').onclick=()=>$('set-m').classList.remove('open');
+  $('b-set-rst').onclick=()=>{
+    appSettings={
+      defaultSize:DEF_APP_SETTINGS.defaultSize,
+      fields:{...DEF_APP_SETTINGS.fields}
+    };
+    isCompactList=(appSettings.defaultSize==='small');
+    saveAppSettings();
+    syncListSizeUI();
+    rnd();
+  };
+
+  $('seg-large').onclick=()=>{
+    appSettings.defaultSize='large';
+    isCompactList=false;
+    saveAppSettings();
+    syncListSizeUI();
+  };
+  $('seg-small').onclick=()=>{
+    appSettings.defaultSize='small';
+    isCompactList=true;
+    saveAppSettings();
+    syncListSizeUI();
+  };
+
+  const bindFieldChk=(chkId,key)=>{
+    $(chkId).onchange=e=>{
+      appSettings.fields[key]=e.target.checked;
+      saveAppSettings();
+      rnd();
+    };
+  };
+  bindFieldChk('chk-tags','tags');
+  bindFieldChk('chk-meta','meta');
+  bindFieldChk('chk-dms','dms');
+  bindFieldChk('chk-note','note');
+  bindFieldChk('chk-dist','dist');
+
+  syncListSizeUI();
+
+  const getOptsFor=(k)=>{
+    let base=[];
+    if(k==='g1')base=[...DEF_G1,...spots.flatMap(s=>Array.isArray(s.g1)?s.g1:(s.genre?[s.genre]:[]))];
+    else if(k==='g2')base=[...DEF_G2,...spots.flatMap(s=>Array.isArray(s.g2)?s.g2:[])];
+    else if(k==='dir')base=[...DIRS,...spots.flatMap(s=>Array.isArray(s.dir)?s.dir:(s.direction?[s.direction]:[]))];
+    else if(k==='city'){
+      const targetSpots=flt.pref.length?spots.filter(s=>flt.pref.includes(s.pref)):spots;
+      base=targetSpots.map(s=>s.city).filter(Boolean);
+    }else base=spots.map(s=>s[k]).filter(Boolean);
+    const merged=[...new Set([...base,...(customOpts[k]||[])])];
+    return merged.filter(v=>!(hiddenOpts[k]||[]).includes(v));
+  };
+
+  const addCustomOpt=(k,val)=>{
+    const v=val.trim();
+    if(!v)return false;
+    hiddenOpts[k]=(hiddenOpts[k]||[]).filter(x=>x!==v);
+    if(!customOpts[k].includes(v))customOpts[k].push(v);
+    saveOptPrefs();
+    return true;
+  };
+
+  const removeCustomOpt=(k,val)=>{
+    customOpts[k]=(customOpts[k]||[]).filter(x=>x!==val);
+    if(!hiddenOpts[k].includes(val))hiddenOpts[k].push(val);
+    flt[k]=flt[k].filter(x=>x!==val);
+    saveOptPrefs();
+  };
+
+  const toDMS=(lat,lng)=>{
+    const conv=(v,pos,neg)=>{
+      const dir=v>=0?pos:neg; v=Math.abs(v);
+      const d=Math.floor(v), mF=(v-d)*60, m=Math.floor(mF), s=((mF-m)*60).toFixed(1);
+      return `${d}°${String(m).padStart(2,'0')}'${String(s).padStart(4,'0')}"${dir}`;
+    };
+    return `${conv(lat,'N','S')} ${conv(lng,'E','W')}`;
+  };
+
+  const parseCoords=(str)=>{
+    if(!str)return null;
+    const dmsRe=/(\d+)[°度]\s*(\d+)['′分]\s*([\d.]+)["″秒]?\s*([NSns])\s*[,、\s]+\s*(\d+)[°度]\s*(\d+)['′分]\s*([\d.]+)["″秒]?\s*([EWew])/;
+    const m=str.match(dmsRe);
+    if(m){
+      let lat=+m[1]+(+m[2]/60)+(+m[3]/3600); if(m[4].toUpperCase()==='S')lat=-lat;
+      let lng=+m[5]+(+m[6]/60)+(+m[7]/3600); if(m[8].toUpperCase()==='W')lng=-lng;
+      return {lat,lng};
+    }
+    const dec=str.match(/(-?\d+\.\d+)\s*[,、\s]+\s*(-?\d+\.\d+)/);
+    if(dec)return {lat:+dec[1],lng:+dec[2]};
+    return null;
+  };
+
+  const getSpotCoords=(s)=>{
+    if(s.lat!=null&&s.lng!=null&&!isNaN(+s.lat)&&!isNaN(+s.lng))return {lat:+s.lat,lng:+s.lng};
+    return parseCoords(s.dms)||parseCoords(s.url);
+  };
+
+  const calcDistKm=(lat1,lng1,lat2,lng2)=>{
+    const R=6371,rad=Math.PI/180;
+    const dLat=(lat2-lat1)*rad,dLng=(lng2-lng1)*rad;
+    const a=Math.sin(dLat/2)**2+Math.cos(lat1*rad)*Math.cos(lat2*rad)*Math.sin(dLng/2)**2;
+    return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+  };
+
+  const fmtDist=(km)=>{
+    if(km<1)return `${Math.round(km*1000)}m`;
+    if(km<100)return `${km.toFixed(1)}km`;
+    return `${Math.round(km)}km`;
+  };
+
+  let blueIcon,redIcon,curLocIcon;
+  if(typeof L!=='undefined'){
+    blueIcon=L.divIcon({
+      className:'',
+      html:`<svg width="26" height="36" viewBox="0 0 24 34"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 22 12 22s12-13 12-22C24 5.4 18.6 0 12 0z" fill="#2563eb" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="#fff"/></svg>`,
+      iconSize:[26,36],iconAnchor:[13,36],popupAnchor:[0,-34]
+    });
+    redIcon=L.divIcon({
+      className:'',
+      html:`<svg width="30" height="40" viewBox="0 0 24 34"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 22 12 22s12-13 12-22C24 5.4 18.6 0 12 0z" fill="#ef4444" stroke="#fff" stroke-width="2.2"/><circle cx="12" cy="12" r="4.5" fill="#fff"/></svg>`,
+      iconSize:[30,40],iconAnchor:[15,40],popupAnchor:[0,-38]
+    });
+    curLocIcon=L.divIcon({
+      className:'',
+      html:`<div class="cur-loc-dot"></div>`,
+      iconSize:[16,16],iconAnchor:[8,8]
+    });
+    const GSI_ATTR='<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>';
+    const gsiOpt={attribution:GSI_ATTR,maxNativeZoom:18,maxZoom:20};
+    const MAP_PROVIDERS={
+      '国土地理院 標準':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',gsiOpt),
+      '国土地理院 航空写真':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',{...gsiOpt,attribution:GSI_ATTR+'（写真）'})
+    };
+    /* 開発用：URL末尾に ?dev=1 を付けたときだけ、Googleの直接タイル（自分用・非公開）を追加 */
+    if(new URLSearchParams(location.search).has('dev')){
+      MAP_PROVIDERS['[開発] Google 地図']=L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',{attribution:'Google',maxZoom:21});
+      MAP_PROVIDERS['[開発] Google 航空写真']=L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',{attribution:'Google',maxZoom:21});
+    }
+    /* 将来：Google公式API（有料プラン）の地図は、ここに追加する */
+    let savedBase=null;try{savedBase=localStorage.getItem('spot_base_map');}catch{}
+    const baseLayer=MAP_PROVIDERS[savedBase]||MAP_PROVIDERS['国土地理院 標準'];
+    map=L.map('map',{center:[35.0,135.5],zoom:7,layers:[baseLayer]});
+    L.control.layers(MAP_PROVIDERS).addTo(map);
+    map.on('baselayerchange',e=>{try{localStorage.setItem('spot_base_map',e.name);}catch{}});
+    sMarks=L.layerGroup().addTo(map);
+    setTimeout(()=>map.invalidateSize({animate:false}),150);
+    window.addEventListener('resize',()=>map.invalidateSize({animate:false}));
+
+    map.on('click',async e=>{
+      const {lat,lng}=e.latlng;
+      if(tMark)map.removeLayer(tMark);
+      tMark=L.marker([lat,lng],{icon:redIcon}).addTo(map);
+      openModal();
+      $('i-dms').value=toDMS(lat,lng);
+      $('i-url').value=`https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+      $('i-pref').value='取得中...';$('i-city').value='取得中...';
+      try{
+        const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=10&addressdetails=1`);
+        const a=(await r.json()).address||{};
+        $('i-pref').value=a.province||a.state||'';
+        $('i-city').value=a.city||a.town||a.village||a.county||'';
+      }catch{$('i-pref').value='';$('i-city').value='';}
+    });
+  }
+
+  /* 地図・一覧境界リサイザー（ドラッグ・スワイプで高さ伸縮） */
+  const mapWrap=$('map-wrap');
+  const resizer=$('map-resizer');
+  try{
+    const savedMapH=localStorage.getItem('spot_map_height');
+    if(savedMapH)mapWrap.style.height=savedMapH;
+  }catch{}
+
+  let isResizing=false,startY=0,startH=0;
+  const onResizeStart=y=>{
+    isResizing=true;
+    startY=y;
+    startH=mapWrap.getBoundingClientRect().height;
+    resizer.classList.add('dragging');
+  };
+  const onResizeMove=y=>{
+    if(!isResizing)return;
+    const minH=90;
+    const maxH=Math.max(180,window.innerHeight-220);
+    const nextH=Math.min(maxH,Math.max(minH,startH+(y-startY)));
+    mapWrap.style.height=`${Math.round(nextH)}px`;
+    if(map)map.invalidateSize({animate:false});
+  };
+  const onResizeEnd=()=>{
+    if(!isResizing)return;
+    isResizing=false;
+    resizer.classList.remove('dragging');
+    if(map)map.invalidateSize({animate:false});
+    try{localStorage.setItem('spot_map_height',mapWrap.style.height);}catch{}
+  };
+
+  resizer.addEventListener('mousedown',e=>{e.preventDefault();onResizeStart(e.clientY);});
+  window.addEventListener('mousemove',e=>onResizeMove(e.clientY));
+  window.addEventListener('mouseup',onResizeEnd);
+
+  resizer.addEventListener('touchstart',e=>{if(e.touches.length)onResizeStart(e.touches[0].clientY);},{passive:true});
+  window.addEventListener('touchmove',e=>{if(isResizing&&e.touches.length)onResizeMove(e.touches[0].clientY);},{passive:true});
+  window.addEventListener('touchend',onResizeEnd);
+
+  const showLocError=(err,centerMap)=>{
+    let reason='';
+    if(err&&typeof err.code==='number'){
+      if(err.code===1)reason='位置情報の利用が許可されていません';
+      else if(err.code===2)reason='現在地を特定できませんでした（電波・GPS状況をご確認ください）';
+      else if(err.code===3)reason='現在地の取得がタイムアウトしました';
+    }
+    if(!curPos){
+      $('sort-badge').textContent=reason?`登録順（${reason}｜コード${err.code}）`:'登録順（位置情報オフ）';
+    }
+    if(centerMap){
+      const msg=reason
+        ?`${reason}。\n\niPhoneの場合：\n①設定 ＞ プライバシーとセキュリティ ＞ 位置情報サービス ＞ Chrome（またはSafari）を「このAppの使用中のみ」にし、「正確な位置情報」をオンにする\n②https:// で始まるURLで開いているか確認する`
+        :'現在地を取得できませんでした。端末やブラウザの位置情報設定をご確認ください。';
+      alert(msg);
+    }
+  };
+
+  const applyCurrentPosition=(pos,centerMap=false,highAcc=true)=>{
+    curPos={lat:pos.coords.latitude,lng:pos.coords.longitude};
+    const acc=pos.coords.accuracy||0;
+    if(map){
+      if(!curLocMarker){
+        curLocMarker=L.marker([curPos.lat,curPos.lng],{icon:curLocIcon,zIndexOffset:900,interactive:false}).addTo(map);
+      }else{
+        curLocMarker.setLatLng([curPos.lat,curPos.lng]);
+      }
+      if(acc>0){
+        if(!curAccCircle){
+          curAccCircle=L.circle([curPos.lat,curPos.lng],{radius:acc,color:'#38bdf8',weight:1,opacity:0.45,fillColor:'#0ea5e9',fillOpacity:0.12,interactive:false}).addTo(map);
+        }else{
+          curAccCircle.setLatLng([curPos.lat,curPos.lng]).setRadius(acc);
+        }
+      }
+      if(centerMap||!hasCenteredOnLoc){
+        map.setView([curPos.lat,curPos.lng],centerMap?13:Math.max(map.getZoom(),12));
+        hasCenteredOnLoc=true;
+      }
+      setTimeout(()=>map.invalidateSize({animate:false}),80);
+    }
+    $('sort-badge').textContent=highAcc?'📍 現在地から近い順':'📍 現在地から近い順（簡易測位）';
+    rnd();
+  };
+
+  const updateCurrentLocation=(centerMap=false)=>{
+    if(!('geolocation' in navigator)){
+      $('sort-badge').textContent='登録順（非対応ブラウザ）';
+      if(centerMap)alert('このブラウザでは位置情報を利用できません。');
+      return;
+    }
+    if(window.isSecureContext===false){
+      $('sort-badge').textContent='登録順（HTTPSで開いていないため現在地は使えません）';
+      if(centerMap)alert('現在地は、https:// で始まるURLで開いたときだけ使えます。\n（http:// やファイルを直接開いた状態では使えません）');
+      return;
+    }
+    if(centerMap)$('sort-badge').textContent='📡 現在地測位中...';
+    navigator.geolocation.getCurrentPosition(
+      pos=>applyCurrentPosition(pos,centerMap,true),
+      err=>{
+        if(err&&err.code===1){
+          showLocError(err,centerMap);
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          pos=>applyCurrentPosition(pos,centerMap,false),
+          err2=>showLocError(err2,centerMap),
+          {enableHighAccuracy:false,timeout:12000,maximumAge:60000}
+        );
+      },
+      {enableHighAccuracy:true,timeout:10000,maximumAge:0}
+    );
+  };
+
+  $('b-loc').onclick=()=>{
+    if(curPos&&map){
+      map.setView([curPos.lat,curPos.lng],13);
+    }
+    updateCurrentLocation(true);
+  };
+
+  updateCurrentLocation(false);
+
+  const req=indexedDB.open('SecretSpotsDB',1);
+  req.onupgradeneeded=e=>{db=e.target.result;if(!db.objectStoreNames.contains('s'))db.createObjectStore('s',{keyPath:'id',autoIncrement:true});};
+  req.onsuccess=e=>{db=e.target.result;load();};
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch{}
+
+  /* バックアップ（書き出し／読み込み） */
+  const readLS=k=>{try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};
+  const exportBackup=async()=>{
+    const payload={app:'spot-manager',version:1,exportedAt:new Date().toISOString(),spots,
+      customOpts:readLS('spot_custom_opts'),hiddenOpts:readLS('spot_hidden_opts'),appSettings:readLS('spot_app_settings')};
+    const name=`spots-backup-${new Date().toISOString().slice(0,10)}.json`;
+    const file=new File([JSON.stringify(payload)],name,{type:'application/json'});
+    try{
+      if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return;}
+    }catch(err){if(err&&err.name==='AbortError')return;}
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  };
+  const mergeOpts=(a,b)=>{
+    const r={...(a||{})};
+    Object.keys(b||{}).forEach(k=>{if(Array.isArray(b[k]))r[k]=[...new Set([...(Array.isArray(r[k])?r[k]:[]),...b[k].filter(x=>typeof x==='string')])];});
+    return r;
+  };
+  const cleanSpot=sp=>{
+    if(!sp||typeof sp!=='object')return null;
+    const o={...sp};delete o.id;
+    o.images=(Array.isArray(sp.images)?sp.images:[]).filter(u=>typeof u==='string'&&/^data:image\//.test(u));
+    return o;
+  };
+  const importBackup=async file=>{
+    let p;
+    try{p=JSON.parse(await file.text());}catch{alert('読み込めないファイルです。');return;}
+    if(!p||p.app!=='spot-manager'||!Array.isArray(p.spots)){alert('このアプリのバックアップファイルではありません。');return;}
+    let list=p.spots.map(cleanSpot).filter(Boolean);
+    const replace=confirm(`${list.length}件のポイントを読み込みます。\n\nOK：現在のデータを全て置き換える\nキャンセル：現在のデータに追加する`);
+    if(!replace){const have=new Set(spots.map(x=>x.uid).filter(Boolean));list=list.filter(o=>!o.uid||!have.has(o.uid));}
+    const tx=db.transaction('s','readwrite');const st=tx.objectStore('s');
+    if(replace)st.clear();
+    list.forEach(o=>st.add(o));
+    tx.oncomplete=()=>{
+      try{
+        localStorage.setItem('spot_custom_opts',JSON.stringify(mergeOpts(readLS('spot_custom_opts'),p.customOpts)));
+        localStorage.setItem('spot_hidden_opts',JSON.stringify(replace?(p.hiddenOpts||{}):mergeOpts(readLS('spot_hidden_opts'),p.hiddenOpts)));
+        if(replace&&p.appSettings)localStorage.setItem('spot_app_settings',JSON.stringify(p.appSettings));
+      }catch{}
+      alert('読み込みました。画面を再読み込みします。');location.reload();
+    };
+    tx.onerror=()=>alert('読み込み中にエラーが起きました。');
+  };
+  $('b-bk-out').onclick=exportBackup;
+  $('b-bk-in').onclick=()=>$('f-bk-in').click();
+  $('f-bk-in').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)importBackup(f);};
+  /* Googleドライブ同期（drive.file・自分用の試験版） */
+  const newUid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+  let gTok=null,gTokExp=0;
+  const drvSt=t=>{$('drv-st').textContent=t;};
+  const getToken=()=>new Promise((res,rej)=>{
+    if(gTok&&Date.now()<gTokExp-60000)return res(gTok);
+    const cid=(localStorage.getItem('spot_gcid')||'').trim();
+    if(!cid)return rej(new Error('クライアントIDを入力してください'));
+    if(!(window.google&&google.accounts&&google.accounts.oauth2))return rej(new Error('Googleのログイン部品を読み込めません（通信を確認してください）'));
+    google.accounts.oauth2.initTokenClient({client_id:cid,scope:'https://www.googleapis.com/auth/drive.file',
+      callback:r=>{if(r.error)return rej(new Error(r.error));gTok=r.access_token;gTokExp=Date.now()+r.expires_in*1000;res(gTok);},
+      error_callback:e=>rej(new Error('ログインが完了しませんでした（'+((e&&e.type)||'中断')+'）'))
+    }).requestAccessToken();
+  });
+  const gf=async(url,opt={})=>{
+    const t=await getToken();
+    const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+t}});
+    if(!r.ok)throw new Error('Drive '+r.status);
+    return r;
+  };
+  const DAPI='https://www.googleapis.com/drive/v3/files',UAPI='https://www.googleapis.com/upload/drive/v3/files';
+  const findOne=async q=>{const j=await (await gf(`${DAPI}?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`)).json();return j.files&&j.files[0]?j.files[0].id:null;};
+  const hashStr=str=>{let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))|0;return str.length.toString(36)+'-'+(h>>>0).toString(36);};
+  const upFile=async(name,blob,parent)=>{
+    const fd=new FormData();
+    fd.append('metadata',new Blob([JSON.stringify({name,parents:[parent]})],{type:'application/json'}));
+    fd.append('file',blob);
+    return (await (await gf(`${UAPI}?uploadType=multipart&fields=id`,{method:'POST',body:fd})).json()).id;
+  };
+  const blobToDataUrl=b=>new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b);});
+  const syncDrive=async()=>{
+    drvSt('接続中…');
+    await getToken();
+    let fid=localStorage.getItem('spot_gfid');
+    if(!fid){
+      fid=await findOne("name='撮影ポイント' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+      if(!fid)fid=(await (await gf(DAPI+'?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'撮影ポイント',mimeType:'application/vnd.google-apps.folder'})})).json()).id;
+      localStorage.setItem('spot_gfid',fid);
+    }
+    const jid=await findOne(`name='spots.json' and '${fid}' in parents and trashed=false`);
+    let remote={spots:[],deleted:[]};
+    if(jid)remote=await (await gf(`${DAPI}/${jid}?alt=media`)).json();
+    drvSt('照合中…');
+    const now=Date.now();
+    const loc=await new Promise(res=>{db.transaction('s','readonly').objectStore('s').getAll().onsuccess=e=>res(e.target.result);});
+    const tombs=new Map();
+    [...(remote.deleted||[]),...(readLS('spot_tombs')||[])].forEach(t=>{if(t&&t.uid&&(!tombs.has(t.uid)||tombs.get(t.uid)<t.at))tombs.set(t.uid,t.at);});
+    const L=new Map(),R=new Map();
+    loc.forEach(x=>{if(!x.uid){x.uid=newUid();x.updatedAt=now;x.dirty=1;}L.set(x.uid,x);});
+    (remote.spots||[]).forEach(x=>{if(x&&x.uid)R.set(x.uid,x);});
+    const out=[],toPut=[],toDel=[];
+    for(const u of new Set([...L.keys(),...R.keys()])){
+      const l=L.get(u),r=R.get(u),tb=tombs.get(u);
+      const lt=l?(l.updatedAt||0):-1,rt=r?(r.updatedAt||0):-1;
+      if(tb&&tb>=Math.max(lt,rt)){if(l)toDel.push(l.id);continue;}
+      if(l&&lt>=rt){
+        const imgs=[];
+        for(const d of (l.images||[])){
+          const h=hashStr(d);
+          let ex=(l.imgs||[]).find(m=>m.h===h)||((r&&r.imgs)||[]).find(m=>m.h===h);
+          if(!ex){drvSt('画像を送信中… '+l.name);ex={h,id:await upFile(`img_${h}.jpg`,await (await fetch(d)).blob(),fid)};}
+          imgs.push({h,id:ex.id});
+        }
+        l.imgs=imgs;
+        if(l.dirty||!r||rt<lt){delete l.dirty;toPut.push(l);}
+        const {id,images,dirty,...rest}=l;out.push(rest);
+      }else{
+        const have=new Map();((l&&l.images)||[]).forEach(d=>have.set(hashStr(d),d));
+        const images=[];
+        for(const m of (r.imgs||[])){
+          let d=have.get(m.h);
+          if(!d){drvSt('画像を受信中… '+r.name);d=await blobToDataUrl(await (await gf(`${DAPI}/${m.id}?alt=media`)).blob());}
+          images.push(d);
+        }
+        const rec={...r,images};if(l)rec.id=l.id;
+        toPut.push(rec);out.push(r);
+      }
+    }
+    await new Promise((res,rej)=>{
+      const tx=db.transaction('s','readwrite');const st=tx.objectStore('s');
+      toDel.forEach(i=>st.delete(i));toPut.forEach(o=>st.put(o));
+      tx.oncomplete=res;tx.onerror=()=>rej(new Error('端末内の保存に失敗しました'));
+    });
+    const body=new Blob([JSON.stringify({version:1,updatedAt:now,spots:out,deleted:[...tombs].map(([uid,at])=>({uid,at}))})],{type:'application/json'});
+    if(jid)await gf(`${UAPI}/${jid}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body});
+    else await upFile('spots.json',body,fid);
+    try{localStorage.removeItem('spot_tombs');}catch{}
+    load();
+    drvSt(`同期しました（${out.length}件）｜${new Date().toLocaleString('ja-JP')}`);
+  };
+  $('i-gcid').value=localStorage.getItem('spot_gcid')||'';
+  $('b-sync').onclick=async()=>{
+    const b=$('b-sync');
+    try{localStorage.setItem('spot_gcid',$('i-gcid').value.trim());}catch{}
+    b.disabled=true;
+    try{await syncDrive();}
+    catch(err){const m=(err&&err.message)||String(err);drvSt('同期に失敗しました：'+m);if(/404/.test(m))localStorage.removeItem('spot_gfid');}
+    b.disabled=false;
+  };
+
+  const renderFormChips=()=>{
+    const allG1=[...new Set([...getOptsFor('g1'),...selG1])];
+    const allG2=[...new Set([...getOptsFor('g2'),...selG2])];
+    const allDir=[...new Set([...getOptsFor('dir'),...selDir])];
+    const build=(elId,items,arr)=>{
+      const el=$(elId);el.innerHTML='';
+      items.forEach(v=>{
+        const b=document.createElement('button');b.type='button';
+        b.className='chip'+(arr.includes(v)?' selected':'');b.textContent=v;
+        b.onclick=()=>{const i=arr.indexOf(v);i>-1?arr.splice(i,1):arr.push(v);b.classList.toggle('selected');};
+        el.appendChild(b);
+      });
+    };
+    build('c-g1',allG1,selG1);build('c-g2',allG2,selG2);build('c-dir',allDir,selDir);
+  };
+
+  $('btn-add-g1').onclick=()=>{
+    const v=$('add-g1').value.trim();
+    if(v&&addCustomOpt('g1',v)){
+      if(!selG1.includes(v))selG1.push(v);
+      $('add-g1').value='';renderFormChips();
+      if(curK==='g1')renderFilterPanel();
+    }
+  };
+  $('btn-add-g2').onclick=()=>{
+    const v=$('add-g2').value.trim();
+    if(v&&addCustomOpt('g2',v)){
+      if(!selG2.includes(v))selG2.push(v);
+      $('add-g2').value='';renderFormChips();
+      if(curK==='g2')renderFilterPanel();
+    }
+  };
+
+  const openModal=(s=null)=>{
+    editId=s?s.id:null;
+    $('m-title').textContent=s?'✏️ 撮影ポイントを編集':'📍 新しい撮影ポイントを登録';
+    selG1=s?(Array.isArray(s.g1)?[...s.g1]:(s.genre?[s.genre]:[])):[];
+    selG2=s&&Array.isArray(s.g2)?[...s.g2]:[];
+    selDir=s?(Array.isArray(s.dir)?[...s.dir]:(s.direction?[s.direction]:[])):[];
+    $('i-name').value=s?s.name:'';
+    $('i-url').value=s?(s.url||''):'';
+    const c=s?getSpotCoords(s):null;
+    $('i-dms').value=s?(s.dms||(c?toDMS(c.lat,c.lng):'')):'';
+    $('i-pref').value=s?(s.pref||''):'';
+    $('i-city').value=s?(s.city||''):'';
+    $('i-note').value=s?(s.note||''):'';
+    imgs=s&&Array.isArray(s.images)?[...s.images]:[];
+    renderPrev();renderFormChips();
+    $('reg-m').classList.add('open');
+  };
+
+  const closeModal=()=>{
+    $('reg-m').classList.remove('open');
+    if(tMark&&map){map.removeLayer(tMark);tMark=null;}
+    $('i-img').value='';editId=null;
+  };
+
+  const renderPrev=()=>{
+    const p=$('prev');p.innerHTML='';
+    imgs.forEach((u,idx)=>{
+      const d=document.createElement('div');d.className='prev-item';
+      d.innerHTML=`<img src="${esc(safeImg(u))}"><button type="button" class="prev-del">×</button>`;
+      d.querySelector('.prev-del').onclick=()=>{imgs.splice(idx,1);renderPrev();};
+      p.appendChild(d);
+    });
+  };
+
+  $('i-img').onchange=ev=>{
+    Array.from(ev.target.files).forEach(f=>{
+      const r=new FileReader();
+      r.onload=e=>{
+        const im=new Image();
+        im.onload=()=>{
+          const c=document.createElement('canvas');let w=im.width,h=im.height;
+          if(w>800||h>800){if(w>h){h=Math.round(h*800/w);w=800;}else{w=Math.round(w*800/h);h=800;}}
+          c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);
+          imgs.push(c.toDataURL('image/jpeg',0.7));renderPrev();
+        };im.src=e.target.result;
+      };r.readAsDataURL(f);
+    });
+  };
+
+  $('b-open').onclick=()=>openModal();
+  $('b-cls').onclick=closeModal;
+  $('b-sav').onclick=()=>{
+    const dms=$('i-dms').value.trim(),url=$('i-url').value.trim();
+    const c=parseCoords(dms)||parseCoords(url);
+    const prefVal=$('i-pref').value.trim();
+    const cityVal=$('i-city').value.trim();
+    if(prefVal)hiddenOpts.pref=(hiddenOpts.pref||[]).filter(x=>x!==prefVal);
+    if(cityVal)hiddenOpts.city=(hiddenOpts.city||[]).filter(x=>x!==cityVal);
+    saveOptPrefs();
+    const data={
+      g1:selG1,g2:selG2,name:$('i-name').value.trim()||'名称未設定のポイント',
+      images:imgs,url,dms,lat:c?c.lat:null,lng:c?c.lng:null,
+      pref:prefVal,city:cityVal,
+      dir:selDir,note:$('i-note').value.trim()
+    };
+    if(editId!=null)data.id=editId;
+    const exs=editId!=null?spots.find(x=>x.id===editId):null;
+    data.uid=(exs&&exs.uid)||newUid();data.updatedAt=Date.now();if(exs&&exs.imgs)data.imgs=exs.imgs;
+    const tx=db.transaction('s','readwrite');
+    tx.objectStore('s').put(data);
+    tx.oncomplete=()=>{closeModal();load();};
+  };
+
+  const load=()=>{db.transaction('s','readonly').objectStore('s').getAll().onsuccess=e=>{spots=e.target.result.reverse();if(curK)renderFilterPanel();rnd();};};
+  const del=id=>{if(confirm('このポイントを削除しますか？')){const dsp=spots.find(x=>x.id===id);if(dsp&&dsp.uid){const tb=readLS('spot_tombs')||[];tb.push({uid:dsp.uid,at:Date.now()});try{localStorage.setItem('spot_tombs',JSON.stringify(tb));}catch{}}const tx=db.transaction('s','readwrite');tx.objectStore('s').delete(id);tx.oncomplete=()=>{if(activeSpotId===id)activeSpotId=null;load();};}};
+
+  const renderPrefTwoStage=(d)=>{
+    const prefCounts={};
+    spots.forEach(s=>{if(s.pref)prefCounts[s.pref]=(prefCounts[s.pref]||0)+1;});
+
+    const regRow=document.createElement('div');regRow.className='chip-list';
+    REGIONS.forEach(reg=>{
+      const regCount=reg.prefs.reduce((sum,p)=>sum+(prefCounts[p]||0),0);
+      const hasSelected=reg.prefs.some(p=>flt.pref.includes(p));
+      const isOpen=activeRegion===reg.name;
+      const b=document.createElement('button');
+      b.className='chip'+(isOpen?' reg-open':'')+(hasSelected?' has-sub':'')+(onlyRegPref&&regCount===0&&!hasSelected?' dim':'');
+      b.innerHTML=`${reg.name}${regCount?`<span class="cnt-s">(${regCount})</span>`:''}`;
+      b.onclick=()=>{
+        activeRegion=(activeRegion===reg.name)?null:reg.name;
+        renderFilterPanel();
+      };
+      regRow.appendChild(b);
+    });
+
+    const allKnownPrefs=REGIONS.flatMap(r=>r.prefs);
+    const otherPrefs=[...new Set([...Object.keys(prefCounts),...(customOpts.pref||[])])].filter(p=>!allKnownPrefs.includes(p)&&!(hiddenOpts.pref||[]).includes(p));
+    if(otherPrefs.length){
+      const isOpen=activeRegion==='その他';
+      const hasSelected=otherPrefs.some(p=>flt.pref.includes(p));
+      const b=document.createElement('button');
+      b.className='chip'+(isOpen?' reg-open':'')+(hasSelected?' has-sub':'');
+      b.textContent='その他';
+      b.onclick=()=>{activeRegion=(activeRegion==='その他')?null:'その他';renderFilterPanel();};
+      regRow.appendChild(b);
+    }
+    d.appendChild(regRow);
+
+    if(activeRegion){
+      const sub=document.createElement('div');sub.className='sub-panel';
+      const lbl=document.createElement('div');lbl.className='sub-label';
+      lbl.textContent=`▼ ${activeRegion}の都道府県（複数選択可）`;
+      sub.appendChild(lbl);
+
+      const pList=document.createElement('div');pList.className='chip-list';
+      let targetPrefs=activeRegion==='その他'?otherPrefs:(REGIONS.find(r=>r.name===activeRegion)?.prefs||[]);
+      if(onlyRegPref){
+        targetPrefs=targetPrefs.filter(p=>(prefCounts[p]||0)>0||flt.pref.includes(p));
+      }
+      if(!targetPrefs.length){
+        pList.innerHTML='<span style="font-size:11px;color:#64748b">該当する都道府県がありません</span>';
+      }else{
+        targetPrefs.forEach(p=>{
+          const cnt=prefCounts[p]||0;
+          const isSel=flt.pref.includes(p);
+          const c=document.createElement('button');
+          c.className='chip'+(isSel?' selected':'')+(!onlyRegPref&&cnt===0&&!isSel?' dim':'');
+          c.innerHTML=`${esc(p)}${cnt?`<span class="cnt-s">(${cnt})</span>`:''}`;
+          c.onclick=()=>{
+            const i=flt.pref.indexOf(p);
+            i>-1?flt.pref.splice(i,1):flt.pref.push(p);
+            renderFilterPanel();rnd();
+          };
+          pList.appendChild(c);
+        });
+      }
+      sub.appendChild(pList);
+      d.appendChild(sub);
+    }
+
+    const ctrl=document.createElement('div');ctrl.className='filter-ctrl';
+    const togBtn=document.createElement('button');
+    togBtn.className=onlyRegPref?'tog-on':'';
+    togBtn.textContent=onlyRegPref?'✓ 登録済のみ表示中':'登録済のみ表示';
+    togBtn.onclick=()=>{onlyRegPref=!onlyRegPref;renderFilterPanel();};
+    ctrl.appendChild(togBtn);
+
+    if(flt.pref.length){
+      const clrBtn=document.createElement('button');
+      clrBtn.textContent=`選択解除 (${flt.pref.length})`;
+      clrBtn.onclick=()=>{flt.pref=[];renderFilterPanel();rnd();};
+      ctrl.appendChild(clrBtn);
+    }
+    d.appendChild(ctrl);
+  };
+
+  const renderFilterPanel=()=>{
+    const d=$('f-opts');
+    if(!curK){d.classList.remove('open');return;}
+    d.innerHTML='';
+
+    if(curK==='pref'){
+      renderPrefTwoStage(d);
+      d.classList.add('open');
+      return;
+    }
+
+    const listWrap=document.createElement('div');listWrap.className='chip-list';
+    const vs=getOptsFor(curK);
+    if(!vs.length){
+      listWrap.innerHTML='<span style="font-size:12px;color:#64748b">選択肢なし</span>';
+    }else{
+      vs.forEach(v=>{
+        const c=document.createElement('button');
+        c.className='chip'+(delMode?' del-mode':(flt[curK].includes(v)?' selected':''));
+        c.innerHTML=delMode?`${esc(v)}<span class="x-badge">×</span>`:esc(v);
+        c.onclick=()=>{
+          if(delMode){
+            removeCustomOpt(curK,v);
+            renderFilterPanel();rnd();
+          }else{
+            const i=flt[curK].indexOf(v);i>-1?flt[curK].splice(i,1):flt[curK].push(v);
+            c.classList.toggle('selected');rnd();
+          }
+        };
+        listWrap.appendChild(c);
+      });
+    }
+    d.appendChild(listWrap);
+
+    const ctrl=document.createElement('div');ctrl.className='filter-ctrl';
+    const inp=document.createElement('input');inp.placeholder='新しい項目を追加...';
+    const addB=document.createElement('button');addB.textContent='＋追加';
+    addB.onclick=()=>{
+      if(addCustomOpt(curK,inp.value)){
+        inp.value='';renderFilterPanel();
+      }
+    };
+    const delB=document.createElement('button');
+    delB.className=delMode?'on':'';
+    delB.textContent=delMode?'完了':'削除';
+    delB.onclick=()=>{delMode=!delMode;renderFilterPanel();};
+    ctrl.append(inp,addB,delB);
+    d.appendChild(ctrl);
+    d.classList.add('open');
+  };
+
+  $('b-tgl').onclick=()=>{
+    const a=$('s-area');a.classList.toggle('collapsed');
+    $('b-tgl').textContent=a.classList.contains('collapsed')?'▼':'▲';
+    if(map)setTimeout(()=>map.invalidateSize({animate:false}),50);
+  };
+  $('b-rst').onclick=()=>{flt={g1:[],g2:[],pref:[],city:[],dir:[]};$('f-opts').classList.remove('open');curK=null;delMode=false;activeRegion=null;rnd();};
+
+  document.querySelectorAll('.filter-btn').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.k,d=$('f-opts');
+    if(curK===k&&d.classList.contains('open')){d.classList.remove('open');curK=null;delMode=false;rnd();return;}
+    curK=k;delMode=false;
+    if(k==='pref'&&!activeRegion&&flt.pref.length){
+      const found=REGIONS.find(r=>r.prefs.some(p=>flt.pref.includes(p)));
+      if(found)activeRegion=found.name;
+    }
+    renderFilterPanel();rnd();
+  });
+
+  $('b-geo').onclick=async()=>{
+    const q=$('q-geo').value.trim();if(!q||!map)return;
+    const c=parseCoords(q);
+    if(c){
+      if(tMark)map.removeLayer(tMark);
+      tMark=L.marker([c.lat,c.lng],{icon:redIcon}).addTo(map);
+      map.setView([c.lat,c.lng],15);return;
+    }
+    try{
+      const r=await fetch(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(q)}`);
+      const res=await r.json();
+      if(res&&res.length){
+        const [lng,lat]=res[0].geometry.coordinates;
+        map.setView([lat,lng],q.endsWith('県')||q.endsWith('府')||q.endsWith('都')?9:12);
+      }else alert('該当する場所が見つかりませんでした');
+    }catch{alert('検索中に通信エラーが発生しました');}
+  };
+
+  const openViewer=(arr,idx)=>{vImgs=arr;vIdx=idx;updateViewer();$('img-m').classList.add('open');};
+  const updateViewer=()=>{$('viewer-img').src=vImgs[vIdx];$('v-cnt').textContent=`${vIdx+1} / ${vImgs.length}`;$('v-prev').style.display=vImgs.length>1?'block':'none';$('v-next').style.display=vImgs.length>1?'block':'none';};
+  $('v-prev').onclick=e=>{e.stopPropagation();vIdx=(vIdx-1+vImgs.length)%vImgs.length;updateViewer();};
+  $('v-next').onclick=e=>{e.stopPropagation();vIdx=(vIdx+1)%vImgs.length;updateViewer();};
+  $('b-icls').onclick=()=>$('img-m').classList.remove('open');
+  let tx0=0;
+  $('v-wrap').ontouchstart=e=>tx0=e.touches[0].clientX;
+  $('v-wrap').ontouchend=e=>{const dx=e.changedTouches[0].clientX-tx0;if(Math.abs(dx)>40&&vImgs.length>1){vIdx=dx<0?(vIdx+1)%vImgs.length:(vIdx-1+vImgs.length)%vImgs.length;updateViewer();}};
+
+  const updateMarkerStyles=()=>{
+    Object.entries(markersById).forEach(([id,mk])=>{
+      const isAct=+id===activeSpotId;
+      mk.setIcon(isAct?redIcon:blueIcon);
+      mk.setZIndexOffset(isAct?1000:0);
+    });
+  };
+
+  function rnd(){
+    document.querySelectorAll('.filter-btn').forEach(b=>{
+      const k=b.dataset.k;
+      b.classList.toggle('active',curK===k&&$('f-opts').classList.contains('open'));
+      b.classList.toggle('has-val',flt[k].length>0);
+    });
+    const filtered=spots.filter(s=>{
+      const sg1=Array.isArray(s.g1)?s.g1:(s.genre?[s.genre]:[]);
+      const sg2=Array.isArray(s.g2)?s.g2:[];
+      const sdir=Array.isArray(s.dir)?s.dir:(s.direction?[s.direction]:[]);
+      if(flt.g1.length&&!flt.g1.some(v=>sg1.includes(v)))return false;
+      if(flt.g2.length&&!flt.g2.some(v=>sg2.includes(v)))return false;
+      if(flt.dir.length&&!flt.dir.some(v=>sdir.includes(v)))return false;
+      if(flt.pref.length&&!flt.pref.includes(s.pref))return false;
+      if(flt.city.length&&!flt.city.includes(s.city))return false;
+      return true;
+    });
+
+    const items=filtered.map(s=>{
+      const c=getSpotCoords(s);
+      const dist=(curPos&&c)?calcDistKm(curPos.lat,curPos.lng,c.lat,c.lng):null;
+      return {s,c,dist};
+    });
+
+    if(curPos){
+      items.sort((a,b)=>{
+        if(a.dist!=null&&b.dist!=null)return a.dist-b.dist;
+        if(a.dist!=null)return -1;
+        if(b.dist!=null)return 1;
+        return 0;
+      });
+    }
+
+    $('cnt').textContent=`登録ポイント一覧 (${items.length}件)`;
+
+    if(sMarks){
+      sMarks.clearLayers();markersById={};
+      items.forEach(({s,c})=>{
+        if(c){
+          const isAct=s.id===activeSpotId;
+          const mk=L.marker([c.lat,c.lng],{icon:isAct?redIcon:blueIcon,zIndexOffset:isAct?1000:0}).bindPopup(`<b>${esc(s.name)}</b>`);
+          mk.addTo(sMarks);markersById[s.id]=mk;
+        }
+      });
+    }
+
+    const f=appSettings.fields;
+    const el=$('list');el.innerHTML='';
+    items.forEach(({s,c,dist})=>{
+      const isAct=s.id===activeSpotId;
+      const card=document.createElement('div');card.className='card'+(isAct?' highlighted':'');
+      const lf=document.createElement('div');lf.className='c-left';
+      const hasImgs=Array.isArray(s.images)&&s.images.length>0;
+      if(hasImgs){
+        if(cardImgIdx[s.id]==null||cardImgIdx[s.id]>=s.images.length)cardImgIdx[s.id]=0;
+        const img=document.createElement('img');img.src=s.images[cardImgIdx[s.id]];
+        lf.appendChild(img);
+        if(s.images.length>1){
+          const pBtn=document.createElement('button');pBtn.className='nav-arr nav-prev';pBtn.textContent='‹';
+          const nBtn=document.createElement('button');nBtn.className='nav-arr nav-next';nBtn.textContent='›';
+          pBtn.onclick=e=>{e.stopPropagation();cardImgIdx[s.id]=(cardImgIdx[s.id]-1+s.images.length)%s.images.length;img.src=s.images[cardImgIdx[s.id]];};
+          nBtn.onclick=e=>{e.stopPropagation();cardImgIdx[s.id]=(cardImgIdx[s.id]+1)%s.images.length;img.src=s.images[cardImgIdx[s.id]];};
+          lf.append(pBtn,nBtn);
+        }
+        const cnt=document.createElement('span');cnt.className='cnt';cnt.textContent=`📷 ${s.images.length}`;
+        lf.appendChild(cnt);
+        lf.onclick=()=>openViewer(s.images,cardImgIdx[s.id]);
+      }else{
+        lf.innerHTML='<div class="no-img">画像なし</div>';
+      }
+
+      const sg1=Array.isArray(s.g1)?s.g1:(s.genre?[s.genre]:[]);
+      const sg2=Array.isArray(s.g2)?s.g2:[];
+      const sdir=Array.isArray(s.dir)?s.dir:(s.direction?[s.direction]:[]);
+      const dmsText=s.dms||(c?toDMS(c.lat,c.lng):'');
+      const mapHref=c?`https://maps.google.com/maps?q=${c.lat.toFixed(6)},${c.lng.toFixed(6)}`:`https://maps.google.com/maps?q=${encodeURIComponent(s.name)}`;
+
+      const tagsHtml=f.tags?`
+        <div class="tags">
+          ${sg1.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}
+          ${sg2.map(t=>`<span class="tag g2">${esc(t)}</span>`).join('')}
+        </div>`:'<div class="tags"></div>';
+
+      const metaText=`${s.pref||''} ${s.city||''} ${sdir.length?'｜方角:'+sdir.join('・'):''}`.trim();
+      const metaHtml=(f.meta&&metaText)?`<div class="c-meta">${esc(metaText)}</div>`:'';
+      const dmsHtml=(f.dms&&dmsText)?`<div class="c-dms">${esc(dmsText)}</div>`:'';
+      const noteHtml=(f.note&&s.note)?`<div class="c-note">${esc(s.note)}</div>`:'';
+      const distBadge=(f.dist&&dist!=null)?`<span class="c-dist">📏 ${fmtDist(dist)}</span>`:'';
+
+      const rt=document.createElement('div');rt.className='c-right';
+      rt.innerHTML=`
+        <div>
+          <div class="c-top">
+            ${tagsHtml}
+            <button class="btn-edit" title="編集">${ICONS.edit}</button>
+          </div>
+          <div class="c-title">${esc(s.name)}</div>
+          ${metaHtml}
+          ${dmsHtml}
+          ${noteHtml}
+        </div>
+        <div class="acts">
+          <button class="btn-l btn-pos${isAct?' active':''}" title="位置">${ICONS.pin}</button>
+          <a class="btn-l" href="${mapHref}" target="_blank" title="経路">${ICONS.car}</a>
+          ${safeUrl(s.url)?`<a class="btn-l" href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener" title="URL">${ICONS.globe}</a>`:''}
+          ${distBadge}
+          <button class="btn-l del" title="削除">${ICONS.trash}</button>
+        </div>`;
+
+      rt.querySelector('.btn-edit').onclick=()=>openModal(s);
+      rt.querySelector('.btn-pos').onclick=()=>{
+        activeSpotId=(activeSpotId===s.id)?null:s.id;
+        updateMarkerStyles();
+        document.querySelectorAll('.card').forEach(el=>el.classList.remove('highlighted'));
+        document.querySelectorAll('.btn-pos').forEach(el=>el.classList.remove('active'));
+        if(activeSpotId===s.id){
+          card.classList.add('highlighted');
+          rt.querySelector('.btn-pos').classList.add('active');
+          if(c&&map){
+            map.setView([c.lat,c.lng],Math.max(map.getZoom(),13));
+            if(markersById[s.id])markersById[s.id].openPopup();
+          }
+        }
+      };
+      rt.querySelector('.del').onclick=()=>del(s.id);
+      card.append(lf,rt);el.appendChild(card);
+    });
+  }
+});
+</script>
+</body>
+</html>
