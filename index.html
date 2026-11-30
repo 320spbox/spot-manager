@@ -591,6 +591,11 @@ document.addEventListener('DOMContentLoaded',()=>{
       '国土地理院 標準':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',gsiOpt),
       '国土地理院 航空写真':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',{...gsiOpt,attribution:GSI_ATTR+'（写真）'})
     };
+    /* 開発用：URL末尾に ?dev=1 を付けたときだけ、Googleの直接タイル（自分用・非公開）を追加 */
+    if(new URLSearchParams(location.search).has('dev')){
+      MAP_PROVIDERS['[開発] Google 地図']=L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',{attribution:'Google',maxZoom:21});
+      MAP_PROVIDERS['[開発] Google 航空写真']=L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',{attribution:'Google',maxZoom:21});
+    }
     /* 将来：Google公式API（有料プラン）の地図は、ここに追加する */
     let savedBase=null;try{savedBase=localStorage.getItem('spot_base_map');}catch{}
     const baseLayer=MAP_PROVIDERS[savedBase]||MAP_PROVIDERS['国土地理院 標準'];
