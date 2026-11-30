@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v14 -->
+<!-- spot-manager v15 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -77,16 +77,18 @@ header h1{font-size:15px;font-weight:700}
 .sort-badge{font-size:10px;font-weight:normal;color:#38bdf8;background:rgba(14,165,233,.12);border:1px solid rgba(56,189,248,.3);padding:2px 7px;border-radius:10px;white-space:nowrap}
 .card-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 90px;display:flex;flex-direction:column;gap:10px}
 
-.card{background:#111827;border-radius:10px;overflow:hidden;border:1px solid #1e293b;display:flex;min-height:135px;flex-shrink:0;transition:border-color .2s}
+.card{position:relative;touch-action:pan-y;background:#111827;border-radius:10px;overflow:hidden;border:1px solid #1e293b;display:flex;min-height:135px;flex-shrink:0;transition:border-color .2s}
 .card.highlighted{border:2px solid #ef4444}
-.c-left{width:40%;max-height:170px;background:#0f172a;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
+.sw-hint{position:absolute;right:0;top:0;bottom:0;width:0;background:#1d4ed8;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold;white-space:nowrap;overflow:hidden;z-index:0}
+.sw-hint.ready{background:#16a34a}
+.c-left{z-index:1;width:40%;max-height:170px;background:#0f172a;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
 .c-left img{width:100%;height:100%;max-height:170px;object-fit:contain;background:#090d16}
 .no-img{color:#64748b;font-size:12px}
 .cnt{position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.75);color:#fff;font-size:10px;padding:2px 6px;border-radius:4px}
 .nav-arr{position:absolute;top:50%;transform:translateY(-50%);background:rgba(0,0,0,.6);color:#fff;border:none;width:24px;height:28px;font-size:14px;cursor:pointer;z-index:2}
 .nav-prev{left:0;border-radius:0 4px 4px 0}.nav-next{right:0;border-radius:4px 0 0 4px}
 
-.c-right{width:60%;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.c-right{background:#111827;position:relative;z-index:1;width:60%;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
 .c-top{display:flex;justify-content:space-between;align-items:flex-start;gap:4px}
 .tags{display:flex;gap:4px;flex-wrap:wrap}
 .tag{background:#1e293b;border:1px solid #334155;color:#93c5fd;font-size:10px;padding:1px 6px;border-radius:4px}
@@ -236,7 +238,7 @@ header h1{font-size:15px;font-weight:700}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v14）</div>
+    <div class="m-title">⚙️ アプリ設定（v15）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -264,6 +266,12 @@ header h1{font-size:15px;font-weight:700}
       <label class="chk-row"><span>備考・メモ</span><input type="checkbox" id="chk-s-note"></label>
       <label class="chk-row"><span>現在地からの距離バッジ</span><input type="checkbox" id="chk-s-dist"></label>
       <div class="set-sub-note">※ 項目を減らすとカードが低くなり、増やすと高くなります。</div>
+    </div>
+
+    <div class="set-sec">
+      <div class="set-sec-title">一覧の操作</div>
+      <label class="chk-row"><span>カードを左にスワイプして、経路を開く（スマホ）</span><input type="checkbox" id="chk-swipe"></label>
+      <div class="set-sub-note">※ 現在地からのルートを、Googleマップで開きます。車ボタンも同じ動きです。</div>
     </div>
 
     <div class="set-sec">
@@ -356,16 +364,56 @@ document.addEventListener('DOMContentLoaded',()=>{
       note:true,
       dist:true
     },
-    fieldsSmall:{tags:true,meta:true,dms:false,note:false,dist:true}
+    fieldsSmall:{tags:true,meta:true,dms:false,note:false,dist:true},
+    swipeRoute:true
   };
 
   const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeUrl=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
   const safeImg=u=>/^(data:image\/|https?:\/\/)/i.test(String(u||''))?String(u):'';
+  const openUrl=u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();};
+  const showSwipeHint=()=>{
+    try{if(localStorage.getItem('spot_sw_hint'))return;localStorage.setItem('spot_sw_hint','1');}catch{return;}
+    const t=document.createElement('div');
+    t.textContent='💡 カードを左にスワイプすると、経路を開きます';
+    t.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(15,23,42,.95);color:#e2e8f0;border:1px solid #334155;padding:8px 14px;border-radius:20px;font-size:12px;z-index:3000;white-space:nowrap';
+    document.body.appendChild(t);setTimeout(()=>t.remove(),4500);
+  };
+  const attachSwipe=(card,lf,rt,url)=>{
+    const hint=document.createElement('div');hint.className='sw-hint';hint.textContent='🚗 経路';card.appendChild(hint);
+    let sx=0,sy=0,dx=0,lock=null,on=false;
+    const thr=()=>Math.min(110,card.offsetWidth*0.3);
+    const setX=(x,anim)=>{[lf,rt].forEach(el=>{el.style.transition=anim?'transform .2s':'none';el.style.transform=x?`translateX(${x}px)`:'';});};
+    const reset=()=>{setX(0,true);hint.style.width='0';hint.classList.remove('ready');on=false;lock=null;dx=0;};
+    card.addEventListener('touchstart',e=>{
+      if(e.touches.length!==1||e.target.closest('button,a')){on=false;return;}
+      sx=e.touches[0].clientX;sy=e.touches[0].clientY;dx=0;lock=null;on=true;
+    },{passive:true});
+    card.addEventListener('touchmove',e=>{
+      if(!on)return;
+      const mx=e.touches[0].clientX-sx,my=e.touches[0].clientY-sy;
+      if(lock===null&&(Math.abs(mx)>8||Math.abs(my)>8))lock=(Math.abs(mx)>Math.abs(my)*1.5&&mx<0)?'x':'y';
+      if(lock!=='x')return;
+      dx=Math.max(mx,-card.offsetWidth*0.5);
+      setX(dx,false);
+      hint.style.width=Math.abs(dx)+'px';
+      hint.classList.toggle('ready',-dx>=thr());
+    },{passive:true});
+    card.addEventListener('touchend',()=>{
+      const fire=(lock==='x'&&-dx>=thr());
+      if(lock==='x')card._sw=Date.now();
+      reset();
+      if(fire)openUrl(url);
+    });
+    card.addEventListener('touchcancel',reset);
+    card.addEventListener('click',e=>{if(card._sw&&Date.now()-card._sw<400){e.stopPropagation();e.preventDefault();}},true);
+    if('ontouchstart' in window)setTimeout(showSwipeHint,800);
+  };
   let appSettings={
     defaultSize:DEF_APP_SETTINGS.defaultSize,
     fields:{...DEF_APP_SETTINGS.fields},
-    fieldsSmall:{...DEF_APP_SETTINGS.fieldsSmall}
+    fieldsSmall:{...DEF_APP_SETTINGS.fieldsSmall},
+    swipeRoute:DEF_APP_SETTINGS.swipeRoute
   };
   try{
     const savedS=JSON.parse(localStorage.getItem('spot_app_settings'));
@@ -379,6 +427,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       if(savedS.fieldsSmall&&typeof savedS.fieldsSmall==='object'){
         appSettings.fieldsSmall={...DEF_APP_SETTINGS.fieldsSmall,...savedS.fieldsSmall};
       }
+      if(typeof savedS.swipeRoute==='boolean')appSettings.swipeRoute=savedS.swipeRoute;
     }
   }catch{}
 
@@ -442,6 +491,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     $('chk-note').checked=!!appSettings.fields.note;
     $('chk-dist').checked=!!appSettings.fields.dist;
     ['tags','meta','dms','note','dist'].forEach(k=>{$('chk-s-'+k).checked=!!appSettings.fieldsSmall[k];});
+    $('chk-swipe').checked=!!appSettings.swipeRoute;
   };
 
   $('b-size-quick').onclick=()=>{
@@ -459,7 +509,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     appSettings={
       defaultSize:DEF_APP_SETTINGS.defaultSize,
       fields:{...DEF_APP_SETTINGS.fields},
-      fieldsSmall:{...DEF_APP_SETTINGS.fieldsSmall}
+      fieldsSmall:{...DEF_APP_SETTINGS.fieldsSmall},
+      swipeRoute:DEF_APP_SETTINGS.swipeRoute
     };
     isCompactList=(appSettings.defaultSize==='small');
     saveAppSettings();
@@ -495,6 +546,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   bindFieldChk('chk-note','note');
   bindFieldChk('chk-dist','dist');
   ['tags','meta','dms','note','dist'].forEach(k=>bindFieldChk('chk-s-'+k,k,'fieldsSmall'));
+  $('chk-swipe').onchange=e=>{appSettings.swipeRoute=e.target.checked;saveAppSettings();rnd();};
 
   syncListSizeUI();
 
@@ -1269,7 +1321,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       const sg2=Array.isArray(s.g2)?s.g2:[];
       const sdir=Array.isArray(s.dir)?s.dir:(s.direction?[s.direction]:[]);
       const dmsText=s.dms||(c?toDMS(c.lat,c.lng):'');
-      const mapHref=c?`https://maps.google.com/maps?q=${c.lat.toFixed(6)},${c.lng.toFixed(6)}`:`https://maps.google.com/maps?q=${encodeURIComponent(s.name)}`;
+      const mapHref=c?`https://www.google.com/maps/dir/?api=1&destination=${c.lat.toFixed(6)}%2C${c.lng.toFixed(6)}&travelmode=driving`:`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.name||'')}&travelmode=driving`;
 
       const tagsHtml=f.tags?`
         <div class="tags">
@@ -1297,7 +1349,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         </div>
         <div class="acts">
           <button class="btn-l btn-pos${isAct?' active':''}" title="位置">${ICONS.pin}</button>
-          <a class="btn-l" href="${mapHref}" target="_blank" title="経路">${ICONS.car}</a>
+          <a class="btn-l" href="${esc(mapHref)}" target="_blank" title="経路">${ICONS.car}</a>
           ${safeUrl(s.url)?`<a class="btn-l" href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener" title="URL">${ICONS.globe}</a>`:''}
           ${distBadge}
           <button class="btn-l del" title="削除">${ICONS.trash}</button>
@@ -1319,6 +1371,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         }
       };
       rt.querySelector('.del').onclick=()=>del(s.id);
+      if(appSettings.swipeRoute)attachSwipe(card,lf,rt,mapHref);
       card.append(lf,rt);el.appendChild(card);
     });
   }
