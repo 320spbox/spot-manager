@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v12 -->
+<!-- spot-manager v13 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -236,7 +236,7 @@ header h1{font-size:15px;font-weight:700}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v12）</div>
+    <div class="m-title">⚙️ アプリ設定（v13）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -591,11 +591,6 @@ document.addEventListener('DOMContentLoaded',()=>{
       '国土地理院 標準':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',gsiOpt),
       '国土地理院 航空写真':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',{...gsiOpt,attribution:GSI_ATTR+'（写真）'})
     };
-    /* 開発用：URL末尾に ?dev=1 を付けたときだけ、Googleの直接タイル（自分用・非公開）を追加 */
-    if(new URLSearchParams(location.search).has('dev')){
-      MAP_PROVIDERS['[開発] Google 地図']=L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',{attribution:'Google',maxZoom:21});
-      MAP_PROVIDERS['[開発] Google 航空写真']=L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',{attribution:'Google',maxZoom:21});
-    }
     /* 将来：Google公式API（有料プラン）の地図は、ここに追加する */
     let savedBase=null;try{savedBase=localStorage.getItem('spot_base_map');}catch{}
     const baseLayer=MAP_PROVIDERS[savedBase]||MAP_PROVIDERS['国土地理院 標準'];
@@ -829,15 +824,25 @@ document.addEventListener('DOMContentLoaded',()=>{
   const syncDrive=async()=>{
     drvSt('接続中…');
     await getToken();
-    let fid=localStorage.getItem('spot_gfid');
-    if(!fid){
-      fid=await findOne("name='撮影ポイント' and mimeType='application/vnd.google-apps.folder' and trashed=false");
-      if(!fid)fid=(await (await gf(DAPI+'?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'撮影ポイント',mimeType:'application/vnd.google-apps.folder'})})).json()).id;
-      localStorage.setItem('spot_gfid',fid);
+    const fr=await (await gf(`${DAPI}?q=${encodeURIComponent("name='撮影ポイント' and mimeType='application/vnd.google-apps.folder' and trashed=false")}&orderBy=createdTime&fields=files(id,createdTime)&pageSize=20`)).json();
+    let folders=fr.files||[];
+    if(!folders.length){
+      folders=[await (await gf(DAPI+'?fields=id,createdTime',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'撮影ポイント',mimeType:'application/vnd.google-apps.folder'})})).json()];
     }
-    const jid=await findOne(`name='spots.json' and '${fid}' in parents and trashed=false`);
-    let remote={spots:[],deleted:[]};
-    if(jid)remote=await (await gf(`${DAPI}/${jid}?alt=media`)).json();
+    const fid=folders[0].id;
+    try{localStorage.setItem('spot_gfid',fid);}catch{}
+    let jid=null;
+    const remote={spots:[],deleted:[]};
+    const rmap=new Map();
+    for(const [i,fo] of folders.entries()){
+      const j=await findOne(`name='spots.json' and '${fo.id}' in parents and trashed=false`);
+      if(i===0)jid=j;
+      if(!j)continue;
+      let d;try{d=await (await gf(`${DAPI}/${j}?alt=media`)).json();}catch{continue;}
+      (d.deleted||[]).forEach(t=>remote.deleted.push(t));
+      (d.spots||[]).forEach(x=>{if(x&&x.uid){const p=rmap.get(x.uid);if(!p||(x.updatedAt||0)>(p.updatedAt||0))rmap.set(x.uid,x);}});
+    }
+    remote.spots=[...rmap.values()];
     drvSt('照合中…');
     const now=Date.now();
     const loc=await new Promise(res=>{db.transaction('s','readonly').objectStore('s').getAll().onsuccess=e=>res(e.target.result);});
@@ -884,7 +889,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     else await upFile('spots.json',body,fid);
     try{localStorage.removeItem('spot_tombs');}catch{}
     load();
-    drvSt(`同期しました（${out.length}件）｜${new Date().toLocaleString('ja-JP')}`);
+    drvSt(`同期しました（${out.length}件）｜フォルダ${folders.length}個（最も古い1つに保存）｜${new Date().toLocaleString('ja-JP')}`);
   };
   $('i-gcid').value=localStorage.getItem('spot_gcid')||'';
   $('b-sync').onclick=async()=>{
