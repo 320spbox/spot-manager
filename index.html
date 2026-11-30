@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v13 -->
+<!-- spot-manager v14 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -109,8 +109,8 @@ header h1{font-size:15px;font-weight:700}
 /* 一覧の高さ半分＆画像縮小モード（拡大表示 #img-m は影響を受けない） */
 .card-list.compact{gap:6px;padding:8px 10px 84px}
 .card-list.compact .card{min-height:68px}
-.card-list.compact .c-left{width:24%;max-height:150px;min-height:68px}
-.card-list.compact .c-left img{max-height:150px}
+.card-list.compact .c-left{width:24%;max-height:none;min-height:68px;position:relative}
+.card-list.compact .c-left img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain}
 .card-list.compact .no-img{font-size:10px}
 .card-list.compact .cnt{font-size:9px;padding:1px 4px;bottom:2px;right:2px}
 .card-list.compact .nav-arr{width:18px;height:22px;font-size:12px}
@@ -236,7 +236,7 @@ header h1{font-size:15px;font-weight:700}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v13）</div>
+    <div class="m-title">⚙️ アプリ設定（v14）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
