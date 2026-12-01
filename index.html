@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v15 -->
+<!-- spot-manager v17 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -81,6 +81,19 @@ header h1{font-size:15px;font-weight:700}
 .card.highlighted{border:2px solid #ef4444}
 .sw-hint{position:absolute;right:0;top:0;bottom:0;width:0;background:#1d4ed8;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold;white-space:nowrap;overflow:hidden;z-index:0}
 .sw-hint.ready{background:#16a34a}
+.fab-wrap{position:fixed;bottom:18px;right:18px;z-index:1000;display:flex;gap:10px;align-items:center}
+.fab-wrap .fab{position:static}
+.fab-cam{width:48px;height:48px;border-radius:50%;border:none;background:#0f766e;color:#fff;font-size:22px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.cam{position:fixed;inset:0;z-index:5000;background:#000;display:none;flex-direction:column}
+.cam video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+.cam-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px;color:#fff;font-size:13px;background:linear-gradient(#000a,transparent);z-index:2}
+.cam-top button{background:#0008;color:#fff;border:1px solid #fff4;border-radius:16px;padding:6px 12px;font-size:13px}
+.cam-strip{display:flex;gap:6px;overflow-x:auto;padding:6px 10px;background:#000;min-height:66px}
+.cam-strip img{height:54px;border-radius:4px;flex:0 0 auto}
+.cam-bar{display:flex;align-items:center;justify-content:space-around;padding:10px 10px calc(env(safe-area-inset-bottom,0px) + 14px);background:#000}
+.cam-bar button{background:#1f2937;color:#fff;border:none;border-radius:24px;padding:12px 18px;font-size:14px}
+.cam-bar .shot{width:68px;height:68px;border-radius:50%;background:#fff;border:5px solid #9ca3af;padding:0}
+.cam-bar .done{background:#2563eb}
 .c-left{z-index:1;width:40%;max-height:170px;background:#0f172a;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
 .c-left img{width:100%;height:100%;max-height:170px;object-fit:contain;background:#090d16}
 .no-img{color:#64748b;font-size:12px}
@@ -233,12 +246,24 @@ header h1{font-size:15px;font-weight:700}
   <div class="card-list" id="list"></div>
 </div>
 
-<button class="fab" id="b-open">＋ 場所を登録</button>
+<div class="fab-wrap"><button type="button" class="fab-cam" id="b-cam" aria-label="カメラで撮影して登録">📷</button><button class="fab" id="b-open">＋ 場所を登録</button></div>
+
+<!-- アプリ内カメラ -->
+<div class="cam" id="cam">
+  <video id="cam-v" autoplay playsinline muted></video>
+  <div class="cam-top"><span id="cam-cnt">0枚</span><span id="cam-msg"></span><button type="button" id="cam-x">✕ 閉じる</button></div>
+  <div class="cam-strip" id="cam-strip"></div>
+  <div class="cam-bar">
+    <button type="button" id="cam-fb">🔄</button>
+    <button type="button" class="shot" id="cam-shot" aria-label="撮影"></button>
+    <button type="button" class="done" id="cam-done">完了</button>
+  </div>
+</div>
 
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v15）</div>
+    <div class="m-title">⚙️ アプリ設定（v17）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -271,6 +296,7 @@ header h1{font-size:15px;font-weight:700}
     <div class="set-sec">
       <div class="set-sec-title">一覧の操作</div>
       <label class="chk-row"><span>カードを左にスワイプして、経路を開く（スマホ）</span><input type="checkbox" id="chk-swipe"></label>
+      <label class="chk-row"><span>iPhoneでは、Googleマップのアプリで開く</span><input type="checkbox" id="chk-inapp"></label>
       <div class="set-sub-note">※ 現在地からのルートを、Googleマップで開きます。車ボタンも同じ動きです。</div>
     </div>
 
@@ -315,6 +341,7 @@ header h1{font-size:15px;font-weight:700}
     <div class="fg"><label>③ 場所の名前</label><input id="i-name" placeholder="例：〇〇展望台"></div>
     <div class="fg">
       <label>④ 画像（複数選択可・自動軽量圧縮）</label>
+      <button type="button" class="btn-c" id="b-cam-form" style="margin-bottom:6px">📷 カメラで撮影（複数枚）</button>
       <input type="file" id="i-img" accept="image/*" multiple>
       <div class="prev" id="prev"></div>
     </div>
@@ -365,13 +392,29 @@ document.addEventListener('DOMContentLoaded',()=>{
       dist:true
     },
     fieldsSmall:{tags:true,meta:true,dms:false,note:false,dist:true},
-    swipeRoute:true
+    swipeRoute:true,
+    openInApp:true
   };
 
   const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeUrl=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
   const safeImg=u=>/^(data:image\/|https?:\/\/)/i.test(String(u||''))?String(u):'';
   const openUrl=u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();};
+  const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const openRoute=(web,app)=>{
+    if(isIOS&&appSettings.openInApp){
+      let left=false;
+      const hid=()=>{if(document.hidden)left=true;},blr=()=>{left=true;};
+      document.addEventListener('visibilitychange',hid);
+      window.addEventListener('pagehide',blr);window.addEventListener('blur',blr);
+      location.href=app;
+      setTimeout(()=>{
+        document.removeEventListener('visibilitychange',hid);
+        window.removeEventListener('pagehide',blr);window.removeEventListener('blur',blr);
+        if(!left&&!document.hidden)openUrl(web);
+      },2200);
+    }else openUrl(web);
+  };
   const showSwipeHint=()=>{
     try{if(localStorage.getItem('spot_sw_hint'))return;localStorage.setItem('spot_sw_hint','1');}catch{return;}
     const t=document.createElement('div');
@@ -379,7 +422,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     t.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(15,23,42,.95);color:#e2e8f0;border:1px solid #334155;padding:8px 14px;border-radius:20px;font-size:12px;z-index:3000;white-space:nowrap';
     document.body.appendChild(t);setTimeout(()=>t.remove(),4500);
   };
-  const attachSwipe=(card,lf,rt,url)=>{
+  const attachSwipe=(card,lf,rt,onOpen)=>{
     const hint=document.createElement('div');hint.className='sw-hint';hint.textContent='🚗 経路';card.appendChild(hint);
     let sx=0,sy=0,dx=0,lock=null,on=false;
     const thr=()=>Math.min(110,card.offsetWidth*0.3);
@@ -403,7 +446,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       const fire=(lock==='x'&&-dx>=thr());
       if(lock==='x')card._sw=Date.now();
       reset();
-      if(fire)openUrl(url);
+      if(fire)onOpen();
     });
     card.addEventListener('touchcancel',reset);
     card.addEventListener('click',e=>{if(card._sw&&Date.now()-card._sw<400){e.stopPropagation();e.preventDefault();}},true);
@@ -413,7 +456,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     defaultSize:DEF_APP_SETTINGS.defaultSize,
     fields:{...DEF_APP_SETTINGS.fields},
     fieldsSmall:{...DEF_APP_SETTINGS.fieldsSmall},
-    swipeRoute:DEF_APP_SETTINGS.swipeRoute
+    swipeRoute:DEF_APP_SETTINGS.swipeRoute,
+    openInApp:DEF_APP_SETTINGS.openInApp
   };
   try{
     const savedS=JSON.parse(localStorage.getItem('spot_app_settings'));
@@ -428,6 +472,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         appSettings.fieldsSmall={...DEF_APP_SETTINGS.fieldsSmall,...savedS.fieldsSmall};
       }
       if(typeof savedS.swipeRoute==='boolean')appSettings.swipeRoute=savedS.swipeRoute;
+      if(typeof savedS.openInApp==='boolean')appSettings.openInApp=savedS.openInApp;
     }
   }catch{}
 
@@ -492,6 +537,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     $('chk-dist').checked=!!appSettings.fields.dist;
     ['tags','meta','dms','note','dist'].forEach(k=>{$('chk-s-'+k).checked=!!appSettings.fieldsSmall[k];});
     $('chk-swipe').checked=!!appSettings.swipeRoute;
+    $('chk-inapp').checked=!!appSettings.openInApp;
   };
 
   $('b-size-quick').onclick=()=>{
@@ -510,7 +556,8 @@ document.addEventListener('DOMContentLoaded',()=>{
       defaultSize:DEF_APP_SETTINGS.defaultSize,
       fields:{...DEF_APP_SETTINGS.fields},
       fieldsSmall:{...DEF_APP_SETTINGS.fieldsSmall},
-      swipeRoute:DEF_APP_SETTINGS.swipeRoute
+      swipeRoute:DEF_APP_SETTINGS.swipeRoute,
+      openInApp:DEF_APP_SETTINGS.openInApp
     };
     isCompactList=(appSettings.defaultSize==='small');
     saveAppSettings();
@@ -547,6 +594,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   bindFieldChk('chk-dist','dist');
   ['tags','meta','dms','note','dist'].forEach(k=>bindFieldChk('chk-s-'+k,k,'fieldsSmall'));
   $('chk-swipe').onchange=e=>{appSettings.swipeRoute=e.target.checked;saveAppSettings();rnd();};
+  $('chk-inapp').onchange=e=>{appSettings.openInApp=e.target.checked;saveAppSettings();};
 
   syncListSizeUI();
 
@@ -1059,6 +1107,102 @@ document.addEventListener('DOMContentLoaded',()=>{
     tx.oncomplete=()=>{closeModal();load();};
   };
 
+  /* アプリ内カメラ（複数枚撮影） */
+  const MAX_SHOTS=10;
+  let camStream=null,camShots=[],camMode=null,camFace='environment',camPos=null,camBusy=false;
+  const camStop=()=>{if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}};
+  const camStart=async()=>{
+    camStop();
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:camFace},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    const v=$('cam-v');v.srcObject=camStream;try{await v.play();}catch{}
+  };
+  const closeCam=()=>{camStop();$('cam').style.display='none';camMode=null;camBusy=false;};
+  const camRender=()=>{
+    $('cam-cnt').textContent=`${camShots.length}／${MAX_SHOTS}枚`;
+    const st=$('cam-strip');st.innerHTML='';
+    camShots.forEach((u,i)=>{
+      const im=document.createElement('img');im.src=u;
+      im.onclick=()=>{if(confirm('この写真を削除しますか？')){camShots.splice(i,1);camRender();}};
+      st.appendChild(im);
+    });
+  };
+  const getPos=hi=>new Promise(res=>{
+    if(!navigator.geolocation||window.isSecureContext===false)return res(null);
+    navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),()=>res(null),{enableHighAccuracy:true,timeout:hi?15000:10000,maximumAge:hi?0:5000});
+  });
+  const openCam=async mode=>{
+    if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){
+      alert('このブラウザではアプリ内カメラを使えません。\n登録画面の「ファイルを選択」から「写真を撮る」を使ってください。');return;
+    }
+    camMode=mode;camShots=[];camPos=null;
+    $('cam-done').textContent=mode==='quick'?'保存':'追加';
+    $('cam-msg').textContent='';
+    $('cam').style.display='flex';camRender();
+    try{await camStart();}
+    catch{
+      closeCam();
+      alert('カメラを使えませんでした。\niPhoneの「設定 ＞ Chrome ＞ カメラ」と、ブラウザのカメラ許可を確認してください。\n代わりに、登録画面の「ファイルを選択」から「写真を撮る」も使えます。');
+      return;
+    }
+    if(mode==='quick'){
+      $('cam-msg').textContent='📍 位置を取得中…';
+      getPos(false).then(p=>{camPos=p;if(camMode==='quick')$('cam-msg').textContent=p?'📍 位置OK':'📍 位置を取得できません';});
+    }
+  };
+  $('cam-shot').onclick=()=>{
+    if(camShots.length>=MAX_SHOTS){alert(`撮影は最大${MAX_SHOTS}枚までです。`);return;}
+    const v=$('cam-v');if(!v.videoWidth)return;
+    let w=v.videoWidth,h=v.videoHeight;
+    if(w>800||h>800){if(w>h){h=Math.round(h*800/w);w=800;}else{w=Math.round(w*800/h);h=800;}}
+    const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0,w,h);
+    camShots.push(c.toDataURL('image/jpeg',0.7));camRender();
+    v.style.opacity='.3';setTimeout(()=>{v.style.opacity='1';},80);
+  };
+  $('cam-fb').onclick=async()=>{camFace=camFace==='environment'?'user':'environment';try{await camStart();}catch{}};
+  $('cam-x').onclick=()=>{if(!camShots.length||confirm('撮影した写真を破棄して閉じますか？'))closeCam();};
+  $('cam-done').onclick=async()=>{
+    if(camBusy)return;
+    if(!camShots.length){alert('まだ撮影していません。');return;}
+    if(camMode==='form'){imgs.push(...camShots);renderPrev();closeCam();return;}
+    camBusy=true;
+    $('cam-msg').textContent='📍 位置を確認中…';
+    const pos=camPos||await getPos(true);
+    if(!pos){
+      camBusy=false;$('cam-msg').textContent='📍 位置を取得できません';
+      alert('現在地を取得できませんでした。撮影した写真は残っています。\n位置情報の許可を確認して、もう一度「保存」を押してください。');return;
+    }
+    let pref='',city='';
+    try{
+      const ac=new AbortController();const to=setTimeout(()=>ac.abort(),6000);
+      const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.lat}&lon=${pos.lng}&zoom=10&addressdetails=1`,{signal:ac.signal});
+      clearTimeout(to);
+      const a=(await r.json()).address||{};
+      pref=a.province||a.state||'';city=a.city||a.town||a.village||a.county||'';
+    }catch{}
+    if(pref)hiddenOpts.pref=(hiddenOpts.pref||[]).filter(x=>x!==pref);
+    if(city)hiddenOpts.city=(hiddenOpts.city||[]).filter(x=>x!==city);
+    saveOptPrefs();
+    const data={g1:[],g2:[],name:'名称未設定のポイント',images:[...camShots],
+      url:`https://www.google.com/maps?q=${pos.lat.toFixed(6)},${pos.lng.toFixed(6)}`,dms:toDMS(pos.lat,pos.lng),
+      lat:pos.lat,lng:pos.lng,pref,city,dir:[],note:'',uid:newUid(),updatedAt:Date.now()};
+    const n=camShots.length;
+    const tx=db.transaction('s','readwrite');tx.objectStore('s').put(data);
+    tx.oncomplete=()=>{
+      closeCam();load();
+      const t=document.createElement('div');
+      t.textContent=`📍 現在地に保存しました（写真${n}枚）`;
+      t.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(15,23,42,.95);color:#e2e8f0;border:1px solid #334155;padding:8px 14px;border-radius:20px;font-size:12px;z-index:6000;white-space:nowrap';
+      document.body.appendChild(t);setTimeout(()=>t.remove(),3500);
+    };
+    tx.onerror=()=>{camBusy=false;alert('保存に失敗しました。');};
+  };
+  document.addEventListener('visibilitychange',()=>{
+    if($('cam').style.display==='none')return;
+    if(document.hidden)camStop();else camStart().catch(()=>{});
+  });
+  $('b-cam').onclick=()=>openCam('quick');
+  $('b-cam-form').onclick=()=>openCam('form');
+
   const load=()=>{db.transaction('s','readonly').objectStore('s').getAll().onsuccess=e=>{spots=e.target.result.reverse();if(curK)renderFilterPanel();rnd();};};
   const del=id=>{if(confirm('このポイントを削除しますか？')){const dsp=spots.find(x=>x.id===id);if(dsp&&dsp.uid){const tb=readLS('spot_tombs')||[];tb.push({uid:dsp.uid,at:Date.now()});try{localStorage.setItem('spot_tombs',JSON.stringify(tb));}catch{}}const tx=db.transaction('s','readwrite');tx.objectStore('s').delete(id);tx.oncomplete=()=>{if(activeSpotId===id)activeSpotId=null;load();};}};
 
@@ -1323,6 +1467,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       const dmsText=s.dms||(c?toDMS(c.lat,c.lng):'');
       const mapHref=c?`https://www.google.com/maps/dir/?api=1&destination=${c.lat.toFixed(6)}%2C${c.lng.toFixed(6)}&travelmode=driving`:`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.name||'')}&travelmode=driving`;
 
+      const appHref=c?`comgooglemaps://?daddr=${c.lat.toFixed(6)},${c.lng.toFixed(6)}&directionsmode=driving`:`comgooglemaps://?daddr=${encodeURIComponent(s.name||'')}&directionsmode=driving`;
       const tagsHtml=f.tags?`
         <div class="tags">
           ${sg1.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}
@@ -1349,7 +1494,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         </div>
         <div class="acts">
           <button class="btn-l btn-pos${isAct?' active':''}" title="位置">${ICONS.pin}</button>
-          <a class="btn-l" href="${esc(mapHref)}" target="_blank" title="経路">${ICONS.car}</a>
+          <a class="btn-l" data-route="1" href="${esc(mapHref)}" target="_blank" title="経路">${ICONS.car}</a>
           ${safeUrl(s.url)?`<a class="btn-l" href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener" title="URL">${ICONS.globe}</a>`:''}
           ${distBadge}
           <button class="btn-l del" title="削除">${ICONS.trash}</button>
@@ -1371,7 +1516,9 @@ document.addEventListener('DOMContentLoaded',()=>{
         }
       };
       rt.querySelector('.del').onclick=()=>del(s.id);
-      if(appSettings.swipeRoute)attachSwipe(card,lf,rt,mapHref);
+      const carA=rt.querySelector('a[data-route]');
+      if(carA)carA.onclick=e=>{e.preventDefault();openRoute(mapHref,appHref);};
+      if(appSettings.swipeRoute)attachSwipe(card,lf,rt,()=>openRoute(mapHref,appHref));
       card.append(lf,rt);el.appendChild(card);
     });
   }
