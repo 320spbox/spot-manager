@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v17 -->
+<!-- spot-manager v18 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -263,7 +263,7 @@ header h1{font-size:15px;font-weight:700}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v17）</div>
+    <div class="m-title">⚙️ アプリ設定（v18）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -296,8 +296,17 @@ header h1{font-size:15px;font-weight:700}
     <div class="set-sec">
       <div class="set-sec-title">一覧の操作</div>
       <label class="chk-row"><span>カードを左にスワイプして、経路を開く（スマホ）</span><input type="checkbox" id="chk-swipe"></label>
-      <label class="chk-row"><span>iPhoneでは、Googleマップのアプリで開く</span><input type="checkbox" id="chk-inapp"></label>
+      <label class="chk-row"><span>iPhoneでは、Googleマップのアプリだけで開く（オフにするとブラウザで開く）</span><input type="checkbox" id="chk-inapp"></label>
       <div class="set-sub-note">※ 現在地からのルートを、Googleマップで開きます。車ボタンも同じ動きです。</div>
+    </div>
+
+    <div class="set-sec">
+      <div class="set-sec-title">📷 カメラで撮影したあと（TOP画面の📷ボタン）</div>
+      <select id="sel-camafter" style="width:100%;box-sizing:border-box;background:#0b1220;border:1px solid #334155;color:#e2e8f0;border-radius:6px;padding:8px;font-size:13px">
+        <option value="auto">そのまま自動で登録する（名称未設定）</option>
+        <option value="edit">登録画面を開いて、編集してから保存する</option>
+      </select>
+      <div class="set-sub-note">※ 「編集」を選ぶと、撮影後に登録画面が開き、現在地と写真が入った状態で、名前やジャンルを入力できます。</div>
     </div>
 
     <div class="set-sec">
@@ -393,7 +402,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     },
     fieldsSmall:{tags:true,meta:true,dms:false,note:false,dist:true},
     swipeRoute:true,
-    openInApp:true
+    openInApp:true,
+    camAfter:'auto'
   };
 
   const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -402,18 +412,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   const openUrl=u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();};
   const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const openRoute=(web,app)=>{
-    if(isIOS&&appSettings.openInApp){
-      let left=false;
-      const hid=()=>{if(document.hidden)left=true;},blr=()=>{left=true;};
-      document.addEventListener('visibilitychange',hid);
-      window.addEventListener('pagehide',blr);window.addEventListener('blur',blr);
-      location.href=app;
-      setTimeout(()=>{
-        document.removeEventListener('visibilitychange',hid);
-        window.removeEventListener('pagehide',blr);window.removeEventListener('blur',blr);
-        if(!left&&!document.hidden)openUrl(web);
-      },2200);
-    }else openUrl(web);
+    if(isIOS&&appSettings.openInApp)location.href=app;
+    else openUrl(web);
   };
   const showSwipeHint=()=>{
     try{if(localStorage.getItem('spot_sw_hint'))return;localStorage.setItem('spot_sw_hint','1');}catch{return;}
@@ -457,7 +457,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     fields:{...DEF_APP_SETTINGS.fields},
     fieldsSmall:{...DEF_APP_SETTINGS.fieldsSmall},
     swipeRoute:DEF_APP_SETTINGS.swipeRoute,
-    openInApp:DEF_APP_SETTINGS.openInApp
+    openInApp:DEF_APP_SETTINGS.openInApp,
+    camAfter:DEF_APP_SETTINGS.camAfter
   };
   try{
     const savedS=JSON.parse(localStorage.getItem('spot_app_settings'));
@@ -473,6 +474,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       }
       if(typeof savedS.swipeRoute==='boolean')appSettings.swipeRoute=savedS.swipeRoute;
       if(typeof savedS.openInApp==='boolean')appSettings.openInApp=savedS.openInApp;
+      if(savedS.camAfter==='auto'||savedS.camAfter==='edit')appSettings.camAfter=savedS.camAfter;
     }
   }catch{}
 
@@ -538,6 +540,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     ['tags','meta','dms','note','dist'].forEach(k=>{$('chk-s-'+k).checked=!!appSettings.fieldsSmall[k];});
     $('chk-swipe').checked=!!appSettings.swipeRoute;
     $('chk-inapp').checked=!!appSettings.openInApp;
+    $('sel-camafter').value=appSettings.camAfter;
   };
 
   $('b-size-quick').onclick=()=>{
@@ -557,7 +560,8 @@ document.addEventListener('DOMContentLoaded',()=>{
       fields:{...DEF_APP_SETTINGS.fields},
       fieldsSmall:{...DEF_APP_SETTINGS.fieldsSmall},
       swipeRoute:DEF_APP_SETTINGS.swipeRoute,
-      openInApp:DEF_APP_SETTINGS.openInApp
+      openInApp:DEF_APP_SETTINGS.openInApp,
+      camAfter:DEF_APP_SETTINGS.camAfter
     };
     isCompactList=(appSettings.defaultSize==='small');
     saveAppSettings();
@@ -595,6 +599,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   ['tags','meta','dms','note','dist'].forEach(k=>bindFieldChk('chk-s-'+k,k,'fieldsSmall'));
   $('chk-swipe').onchange=e=>{appSettings.swipeRoute=e.target.checked;saveAppSettings();rnd();};
   $('chk-inapp').onchange=e=>{appSettings.openInApp=e.target.checked;saveAppSettings();};
+  $('sel-camafter').onchange=e=>{appSettings.camAfter=e.target.value;saveAppSettings();};
 
   syncListSizeUI();
 
@@ -1170,6 +1175,30 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(!pos){
       camBusy=false;$('cam-msg').textContent='📍 位置を取得できません';
       alert('現在地を取得できませんでした。撮影した写真は残っています。\n位置情報の許可を確認して、もう一度「保存」を押してください。');return;
+    }
+    if(appSettings.camAfter==='edit'){
+      const sh=[...camShots];
+      closeCam();
+      if(tMark&&map){map.removeLayer(tMark);tMark=null;}
+      tMark=L.marker([pos.lat,pos.lng],{icon:redIcon}).addTo(map);
+      map.setView([pos.lat,pos.lng],Math.max(map.getZoom(),15));
+      openModal();
+      imgs=sh;renderPrev();
+      $('i-dms').value=toDMS(pos.lat,pos.lng);
+      $('i-url').value=`https://www.google.com/maps?q=${pos.lat.toFixed(6)},${pos.lng.toFixed(6)}`;
+      $('i-pref').value='取得中...';$('i-city').value='取得中...';
+      (async()=>{
+        try{
+          const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.lat}&lon=${pos.lng}&zoom=10&addressdetails=1`);
+          const a=(await r.json()).address||{};
+          if($('i-pref').value==='取得中...')$('i-pref').value=a.province||a.state||'';
+          if($('i-city').value==='取得中...')$('i-city').value=a.city||a.town||a.village||a.county||'';
+        }catch{
+          if($('i-pref').value==='取得中...')$('i-pref').value='';
+          if($('i-city').value==='取得中...')$('i-city').value='';
+        }
+      })();
+      return;
     }
     let pref='',city='';
     try{
