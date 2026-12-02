@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v18 -->
+<!-- spot-manager v19 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -94,6 +94,18 @@ header h1{font-size:15px;font-weight:700}
 .cam-bar button{background:#1f2937;color:#fff;border:none;border-radius:24px;padding:12px 18px;font-size:14px}
 .cam-bar .shot{width:68px;height:68px;border-radius:50%;background:#fff;border:5px solid #9ca3af;padding:0}
 .cam-bar .done{background:#2563eb}
+#list{padding-bottom:84px}
+.fan{position:fixed;bottom:env(safe-area-inset-bottom,0px);width:0;height:0;z-index:1500;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.fan.left{left:0}.fan.right{right:0}
+.fan-dim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1400;display:none}
+.fan-core{position:absolute;bottom:-62px;width:124px;height:124px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#2563eb,#1d4ed8);box-shadow:0 0 14px rgba(0,0,0,.5);touch-action:none;-webkit-tap-highlight-color:transparent;z-index:2}
+.fan.left .fan-core{left:-62px}.fan.right .fan-core{right:-62px}
+.fan-core b{position:absolute;bottom:78px;color:#fff;font-size:18px;line-height:1;transform:rotate(-45deg)}
+.fan.left .fan-core b{left:78px}.fan.right .fan-core b{right:78px;transform:rotate(45deg)}
+.fan-item{position:absolute;width:48px;height:48px;border-radius:50%;border:none;background:#1f2937;color:#fff;font-size:22px;box-shadow:0 4px 12px rgba(0,0,0,.5);opacity:0;transform:scale(.3);pointer-events:none;transition:transform .15s,opacity .15s,background .15s;z-index:1;-webkit-tap-highlight-color:transparent;padding:0}
+.fan.open .fan-item{opacity:1;transform:scale(1);pointer-events:auto}
+.fan.open .fan-item.hot{transform:scale(1.4);background:#2563eb}
+.fan-item span{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font-size:10px;white-space:nowrap;color:#e2e8f0;text-shadow:0 1px 3px #000}
 .c-left{z-index:1;width:40%;max-height:170px;background:#0f172a;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
 .c-left img{width:100%;height:100%;max-height:170px;object-fit:contain;background:#090d16}
 .no-img{color:#64748b;font-size:12px}
@@ -246,7 +258,14 @@ header h1{font-size:15px;font-weight:700}
   <div class="card-list" id="list"></div>
 </div>
 
-<div class="fab-wrap"><button type="button" class="fab-cam" id="b-cam" aria-label="カメラで撮影して登録">📷</button><button class="fab" id="b-open">＋ 場所を登録</button></div>
+<button type="button" id="b-cam" style="display:none" aria-hidden="true"></button><button type="button" id="b-open" style="display:none" aria-hidden="true"></button>
+<div class="fan-dim" id="fan-dim"></div>
+<div class="fan left" id="fan">
+  <button type="button" class="fan-item" data-act="cam" aria-label="カメラ">📷<span>カメラ</span></button>
+  <button type="button" class="fan-item" data-act="pin" aria-label="場所を登録">📍<span>登録</span></button>
+  <button type="button" class="fan-item" data-act="set" aria-label="設定">⚙️<span>設定</span></button>
+  <div class="fan-core" id="fan-core" aria-label="扇メニュー"><b>⋯</b></div>
+</div>
 
 <!-- アプリ内カメラ -->
 <div class="cam" id="cam">
@@ -263,7 +282,7 @@ header h1{font-size:15px;font-weight:700}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v18）</div>
+    <div class="m-title">⚙️ アプリ設定（v19）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -295,9 +314,25 @@ header h1{font-size:15px;font-weight:700}
 
     <div class="set-sec">
       <div class="set-sec-title">一覧の操作</div>
-      <label class="chk-row"><span>カードを左にスワイプして、経路を開く（スマホ）</span><input type="checkbox" id="chk-swipe"></label>
+      <label class="chk-row"><span>カードをスワイプして、経路を開く（スマホ）</span><input type="checkbox" id="chk-swipe"></label>
       <label class="chk-row"><span>iPhoneでは、Googleマップのアプリだけで開く（オフにするとブラウザで開く）</span><input type="checkbox" id="chk-inapp"></label>
       <div class="set-sub-note">※ 現在地からのルートを、Googleマップで開きます。車ボタンも同じ動きです。</div>
+    </div>
+
+    <div class="set-sec">
+      <div class="set-sec-title">📱 画面の操作（扇メニュー・スワイプ）</div>
+      <label class="chk-row"><span>画面上部の「⚙️ 設定」ボタンを表示する</span><input type="checkbox" id="chk-hdrset"></label>
+      <div class="set-sub-note" style="margin-top:8px">扇メニューの位置</div>
+      <select id="sel-fanside" style="width:100%;box-sizing:border-box;background:#0b1220;border:1px solid #334155;color:#e2e8f0;border-radius:6px;padding:8px;font-size:13px">
+        <option value="left">左下</option>
+        <option value="right">右下</option>
+      </select>
+      <div class="set-sub-note" style="margin-top:8px">経路を開くスワイプの向き</div>
+      <select id="sel-swipedir" style="width:100%;box-sizing:border-box;background:#0b1220;border:1px solid #334155;color:#e2e8f0;border-radius:6px;padding:8px;font-size:13px">
+        <option value="left">左へスワイプ</option>
+        <option value="right">右へスワイプ</option>
+      </select>
+      <div class="set-sub-note">※ 画面の隅の丸（扇メニュー）を押したまま、アイコンへ指を動かして離すと、カメラ・登録・設定が動きます。軽くタップしても開きます。</div>
     </div>
 
     <div class="set-sec">
@@ -403,7 +438,10 @@ document.addEventListener('DOMContentLoaded',()=>{
     fieldsSmall:{tags:true,meta:true,dms:false,note:false,dist:true},
     swipeRoute:true,
     openInApp:true,
-    camAfter:'auto'
+    camAfter:'auto',
+    showHdrSet:true,
+    fanSide:'left',
+    swipeDir:'left'
   };
 
   const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -418,32 +456,37 @@ document.addEventListener('DOMContentLoaded',()=>{
   const showSwipeHint=()=>{
     try{if(localStorage.getItem('spot_sw_hint'))return;localStorage.setItem('spot_sw_hint','1');}catch{return;}
     const t=document.createElement('div');
-    t.textContent='💡 カードを左にスワイプすると、経路を開きます';
+    t.textContent=`💡 カードを${appSettings.swipeDir==='right'?'右':'左'}にスワイプすると、経路を開きます`;
     t.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(15,23,42,.95);color:#e2e8f0;border:1px solid #334155;padding:8px 14px;border-radius:20px;font-size:12px;z-index:3000;white-space:nowrap';
     document.body.appendChild(t);setTimeout(()=>t.remove(),4500);
   };
   const attachSwipe=(card,lf,rt,onOpen)=>{
-    const hint=document.createElement('div');hint.className='sw-hint';hint.textContent='🚗 経路';card.appendChild(hint);
-    let sx=0,sy=0,dx=0,lock=null,on=false;
+    const sgn=appSettings.swipeDir==='right'?1:-1;
+    const hint=document.createElement('div');hint.className='sw-hint';hint.textContent='🚗 経路';
+    hint.style[sgn<0?'right':'left']='0';hint.style[sgn<0?'left':'right']='auto';
+    card.appendChild(hint);
+    let sx=0,sy=0,pull=0,lock=null,on=false;
     const thr=()=>Math.min(110,card.offsetWidth*0.3);
     const setX=(x,anim)=>{[lf,rt].forEach(el=>{el.style.transition=anim?'transform .2s':'none';el.style.transform=x?`translateX(${x}px)`:'';});};
-    const reset=()=>{setX(0,true);hint.style.width='0';hint.classList.remove('ready');on=false;lock=null;dx=0;};
+    const reset=()=>{setX(0,true);hint.style.width='0';hint.classList.remove('ready');on=false;lock=null;pull=0;};
     card.addEventListener('touchstart',e=>{
       if(e.touches.length!==1||e.target.closest('button,a')){on=false;return;}
-      sx=e.touches[0].clientX;sy=e.touches[0].clientY;dx=0;lock=null;on=true;
+      sx=e.touches[0].clientX;sy=e.touches[0].clientY;
+      if((sgn>0&&sx<24)||(sgn<0&&sx>window.innerWidth-24)){on=false;return;}
+      pull=0;lock=null;on=true;
     },{passive:true});
     card.addEventListener('touchmove',e=>{
       if(!on)return;
-      const mx=e.touches[0].clientX-sx,my=e.touches[0].clientY-sy;
-      if(lock===null&&(Math.abs(mx)>8||Math.abs(my)>8))lock=(Math.abs(mx)>Math.abs(my)*1.5&&mx<0)?'x':'y';
+      const mx=(e.touches[0].clientX-sx)*sgn,my=e.touches[0].clientY-sy;
+      if(lock===null&&(Math.abs(mx)>8||Math.abs(my)>8))lock=(mx>Math.abs(my)*1.5)?'x':'y';
       if(lock!=='x')return;
-      dx=Math.max(mx,-card.offsetWidth*0.5);
-      setX(dx,false);
-      hint.style.width=Math.abs(dx)+'px';
-      hint.classList.toggle('ready',-dx>=thr());
+      pull=Math.min(Math.max(mx,0),card.offsetWidth*0.5);
+      setX(sgn*pull,false);
+      hint.style.width=pull+'px';
+      hint.classList.toggle('ready',pull>=thr());
     },{passive:true});
     card.addEventListener('touchend',()=>{
-      const fire=(lock==='x'&&-dx>=thr());
+      const fire=(lock==='x'&&pull>=thr());
       if(lock==='x')card._sw=Date.now();
       reset();
       if(fire)onOpen();
@@ -458,7 +501,10 @@ document.addEventListener('DOMContentLoaded',()=>{
     fieldsSmall:{...DEF_APP_SETTINGS.fieldsSmall},
     swipeRoute:DEF_APP_SETTINGS.swipeRoute,
     openInApp:DEF_APP_SETTINGS.openInApp,
-    camAfter:DEF_APP_SETTINGS.camAfter
+    camAfter:DEF_APP_SETTINGS.camAfter,
+    showHdrSet:DEF_APP_SETTINGS.showHdrSet,
+    fanSide:DEF_APP_SETTINGS.fanSide,
+    swipeDir:DEF_APP_SETTINGS.swipeDir
   };
   try{
     const savedS=JSON.parse(localStorage.getItem('spot_app_settings'));
@@ -475,6 +521,9 @@ document.addEventListener('DOMContentLoaded',()=>{
       if(typeof savedS.swipeRoute==='boolean')appSettings.swipeRoute=savedS.swipeRoute;
       if(typeof savedS.openInApp==='boolean')appSettings.openInApp=savedS.openInApp;
       if(savedS.camAfter==='auto'||savedS.camAfter==='edit')appSettings.camAfter=savedS.camAfter;
+      if(typeof savedS.showHdrSet==='boolean')appSettings.showHdrSet=savedS.showHdrSet;
+      if(savedS.fanSide==='left'||savedS.fanSide==='right')appSettings.fanSide=savedS.fanSide;
+      if(savedS.swipeDir==='left'||savedS.swipeDir==='right')appSettings.swipeDir=savedS.swipeDir;
     }
   }catch{}
 
@@ -541,6 +590,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     $('chk-swipe').checked=!!appSettings.swipeRoute;
     $('chk-inapp').checked=!!appSettings.openInApp;
     $('sel-camafter').value=appSettings.camAfter;
+    $('chk-hdrset').checked=!!appSettings.showHdrSet;
+    $('sel-fanside').value=appSettings.fanSide;
+    $('sel-swipedir').value=appSettings.swipeDir;
   };
 
   $('b-size-quick').onclick=()=>{
@@ -561,7 +613,10 @@ document.addEventListener('DOMContentLoaded',()=>{
       fieldsSmall:{...DEF_APP_SETTINGS.fieldsSmall},
       swipeRoute:DEF_APP_SETTINGS.swipeRoute,
       openInApp:DEF_APP_SETTINGS.openInApp,
-      camAfter:DEF_APP_SETTINGS.camAfter
+      camAfter:DEF_APP_SETTINGS.camAfter,
+      showHdrSet:DEF_APP_SETTINGS.showHdrSet,
+      fanSide:DEF_APP_SETTINGS.fanSide,
+      swipeDir:DEF_APP_SETTINGS.swipeDir
     };
     isCompactList=(appSettings.defaultSize==='small');
     saveAppSettings();
@@ -600,6 +655,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('chk-swipe').onchange=e=>{appSettings.swipeRoute=e.target.checked;saveAppSettings();rnd();};
   $('chk-inapp').onchange=e=>{appSettings.openInApp=e.target.checked;saveAppSettings();};
   $('sel-camafter').onchange=e=>{appSettings.camAfter=e.target.value;saveAppSettings();};
+  $('chk-hdrset').onchange=e=>{appSettings.showHdrSet=e.target.checked;saveAppSettings();applyUi();};
+  $('sel-fanside').onchange=e=>{appSettings.fanSide=e.target.value;saveAppSettings();applyUi();};
+  $('sel-swipedir').onchange=e=>{appSettings.swipeDir=e.target.value;saveAppSettings();rnd();};
 
   syncListSizeUI();
 
@@ -1231,6 +1289,70 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
   $('b-cam').onclick=()=>openCam('quick');
   $('b-cam-form').onclick=()=>openCam('form');
+
+  /* 扇メニュー（カメラ・ピン・歯車） */
+  const fan=$('fan'),core=$('fan-core'),fanItems=[...fan.querySelectorAll('.fan-item')];
+  let fanOpen=false,fSlide=false,fMoved=false,fWasOpen=false,fT0=0,fx0=0,fy0=0,fHot=null;
+  const FAN_ANG={cam:72,pin:42,set:12},FAN_R=118;
+  const fanLayout=()=>{
+    const right=appSettings.fanSide==='right';
+    fanItems.forEach(it=>{
+      const a=FAN_ANG[it.dataset.act]*Math.PI/180;
+      const x=Math.cos(a)*FAN_R-24,y=Math.sin(a)*FAN_R-24;
+      it.style.left=right?'auto':x+'px';it.style.right=right?x+'px':'auto';it.style.bottom=y+'px';
+    });
+  };
+  const applyUi=()=>{
+    $('b-set').style.display=appSettings.showHdrSet?'':'none';
+    fan.classList.toggle('right',appSettings.fanSide==='right');
+    fan.classList.toggle('left',appSettings.fanSide!=='right');
+    fanLayout();
+  };
+  const setHot=it=>{if(fHot===it)return;if(fHot)fHot.classList.remove('hot');fHot=it;if(it)it.classList.add('hot');};
+  const openFan=()=>{fanOpen=true;fan.classList.add('open');$('fan-dim').style.display='block';};
+  const closeFan=()=>{fanOpen=false;fan.classList.remove('open');$('fan-dim').style.display='none';setHot(null);};
+  const hitItem=(x,y)=>{
+    let best=null,bd=44;
+    fanItems.forEach(it=>{const r=it.getBoundingClientRect();const d=Math.hypot(x-(r.left+r.width/2),y-(r.top+r.height/2));if(d<bd){bd=d;best=it;}});
+    return best;
+  };
+  const runAct=a=>{
+    if(a==='cam')$('b-cam').click();
+    else if(a==='pin')$('b-open').click();
+    else if(a==='set')$('b-set').click();
+  };
+  const fanToast=(key,text)=>{
+    try{if(localStorage.getItem(key))return;localStorage.setItem(key,'1');}catch{return;}
+    const t=document.createElement('div');t.textContent=text;
+    t.style.cssText='position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:rgba(15,23,42,.95);color:#e2e8f0;border:1px solid #334155;padding:8px 14px;border-radius:20px;font-size:12px;z-index:6000;max-width:86vw;text-align:center';
+    document.body.appendChild(t);setTimeout(()=>t.remove(),5000);
+  };
+  core.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    try{core.setPointerCapture(e.pointerId);}catch{}
+    fSlide=true;fMoved=false;fT0=Date.now();fx0=e.clientX;fy0=e.clientY;fWasOpen=fanOpen;
+    if(!fanOpen)openFan();
+  });
+  core.addEventListener('pointermove',e=>{
+    if(!fSlide)return;
+    if(Math.hypot(e.clientX-fx0,e.clientY-fy0)>12)fMoved=true;
+    if(fMoved)setHot(hitItem(e.clientX,e.clientY));
+  });
+  core.addEventListener('pointerup',e=>{
+    if(!fSlide)return;
+    fSlide=false;
+    try{core.releasePointerCapture(e.pointerId);}catch{}
+    const held=Date.now()-fT0>350;
+    if(fMoved||held){const h=fHot;closeFan();if(h)runAct(h.dataset.act);}
+    else if(fWasOpen)closeFan();
+  });
+  core.addEventListener('pointercancel',()=>{fSlide=false;closeFan();});
+  core.addEventListener('contextmenu',e=>e.preventDefault());
+  fanItems.forEach(it=>it.addEventListener('click',e=>{e.stopPropagation();if(!fanOpen)return;closeFan();runAct(it.dataset.act);}));
+  $('fan-dim').onclick=closeFan;
+  (()=>{const r=$('b-set-rst');if(!r)return;const o=r.onclick;r.onclick=function(e){const v=o&&o.call(this,e);applyUi();return v;};})();
+  applyUi();
+  if('ontouchstart' in window)setTimeout(()=>fanToast('spot_fan_hint','💡 画面の隅の丸を押したまま、アイコンへ指を動かして離すと実行します'),1500);
 
   const load=()=>{db.transaction('s','readonly').objectStore('s').getAll().onsuccess=e=>{spots=e.target.result.reverse();if(curK)renderFilterPanel();rnd();};};
   const del=id=>{if(confirm('このポイントを削除しますか？')){const dsp=spots.find(x=>x.id===id);if(dsp&&dsp.uid){const tb=readLS('spot_tombs')||[];tb.push({uid:dsp.uid,at:Date.now()});try{localStorage.setItem('spot_tombs',JSON.stringify(tb));}catch{}}const tx=db.transaction('s','readwrite');tx.objectStore('s').delete(id);tx.oncomplete=()=>{if(activeSpotId===id)activeSpotId=null;load();};}};
