@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v21 (public) -->
+<!-- spot-manager v22 (public) -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -302,7 +302,7 @@ header h1{font-size:15px;font-weight:700}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v21）</div>
+    <div class="m-title">⚙️ アプリ設定（v22）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -916,6 +916,14 @@ document.addEventListener('DOMContentLoaded',()=>{
   };
 
   $('b-loc').onclick=()=>{
+    /* v22: 現在地ボタンで、一覧から選んだポイントの赤ピン・赤枠を解除する */
+    if(activeSpotId!=null){
+      activeSpotId=null;
+      updateMarkerStyles();
+      document.querySelectorAll('.card').forEach(el=>el.classList.remove('highlighted'));
+      document.querySelectorAll('.btn-pos').forEach(el=>el.classList.remove('active'));
+      if(map)map.closePopup();
+    }
     if(curPos&&map){
       map.setView([curPos.lat,curPos.lng],13);
     }
