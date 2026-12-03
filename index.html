@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v20 -->
+<!-- spot-manager v21 (public) -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -189,6 +189,25 @@ header h1{font-size:15px;font-weight:700}
 .v-btn{position:absolute;top:50%;transform:translateY(-50%);background:rgba(30,41,59,.8);color:#fff;border:1px solid #475569;width:40px;height:48px;font-size:22px;border-radius:8px;cursor:pointer;z-index:10}
 .v-prev{left:10px}.v-next{right:10px}
 .v-close{position:absolute;bottom:24px;background:#334155;color:#fff;border:none;padding:10px 28px;border-radius:20px;font-size:14px;font-weight:bold;cursor:pointer;z-index:10}
+
+/* v21: 絞り込みウィンドウ（項目タブ・スワイプ） */
+.filter-options{touch-action:pan-y}
+.f-head{position:sticky;top:0;z-index:2;margin:-8px -8px 0;padding:8px;background:#0f172a;border-bottom:1px solid #1e293b;display:flex;align-items:center;gap:6px}
+.f-head .f-arr{flex-shrink:0;width:32px;height:30px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:18px;line-height:1;cursor:pointer}
+.f-head .f-arr:disabled{opacity:.3;cursor:default}
+.f-head .f-title{flex:1;min-width:0;text-align:center;font-size:13px;font-weight:bold;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f-head .f-title .f-pg{color:#64748b;font-weight:normal;font-size:11px;margin-left:4px}
+.f-head .f-title small{color:#38bdf8;font-weight:bold;font-size:11px;margin-left:8px}
+.f-head .f-done{flex-shrink:0;background:#2563eb;color:#fff;border:1px solid #60a5fa;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer}
+@keyframes fslideL{from{transform:translateX(26px);opacity:.25}to{transform:none;opacity:1}}
+@keyframes fslideR{from{transform:translateX(-26px);opacity:.25}to{transform:none;opacity:1}}
+.f-body{display:flex;flex-direction:column;gap:8px}
+.f-body.slide-l{animation:fslideL .18s ease-out}
+.f-body.slide-r{animation:fslideR .18s ease-out}
+/* v21: 基準ポイント帯 */
+.base-bar{flex-shrink:0;padding:6px 14px;background:#1e3a8a;color:#fff;font-size:12px;font-weight:bold;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #1e293b}
+.base-bar #base-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.base-bar button{flex-shrink:0}
 </style>
 </head>
 <body>
@@ -255,6 +274,7 @@ header h1{font-size:15px;font-weight:700}
       <span class="sort-badge" id="sort-badge">📡 現在地取得中...</span>
     </div>
   </div>
+  <div class="base-bar" id="base-bar" style="display:none"><span id="base-name"></span><button class="btn-sm" id="b-base-clr">✕ 現在地に戻す</button></div>
   <div class="card-list" id="list"></div>
 </div>
 
@@ -282,7 +302,7 @@ header h1{font-size:15px;font-weight:700}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v20）</div>
+    <div class="m-title">⚙️ アプリ設定（v21）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -569,6 +589,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   let db,spots=[],editId=null,imgs=[],cardImgIdx={},vImgs=[],vIdx=0;
   let selG1=[],selG2=[],selDir=[];
   let curK=null,delMode=false,activeRegion=null,onlyRegPref=false;
+  let fltCount=0,sortBaseId=null;
   let flt={g1:[],g2:[],pref:[],city:[],dir:[]};
   let map,tMark,sMarks,markersById={},activeSpotId=null;
   let curPos=null,curLocMarker=null,curAccCircle=null,hasCenteredOnLoc=false;
@@ -1438,13 +1459,41 @@ document.addEventListener('DOMContentLoaded',()=>{
     d.appendChild(ctrl);
   };
 
-  const renderFilterPanel=()=>{
+  const FK=['g1','g2','pref','city','dir'];
+  const FNAME={g1:'G1',g2:'G2',pref:'都道府県',city:'市区町村',dir:'方角'};
+  const closeFilter=()=>{$('f-opts').classList.remove('open');curK=null;delMode=false;rnd();};
+  const goFilter=(k,slide)=>{
+    curK=k;delMode=false;
+    if(k==='pref'&&!activeRegion&&flt.pref.length){
+      const found=REGIONS.find(r=>r.prefs.some(p=>flt.pref.includes(p)));
+      if(found)activeRegion=found.name;
+    }
+    renderFilterPanel(slide);rnd();
+  };
+  const buildFHead=()=>{
+    const h=document.createElement('div');h.className='f-head';
+    const i=FK.indexOf(curK);
+    const pv=document.createElement('button');pv.className='f-arr';pv.textContent='‹';pv.title='前の項目';pv.disabled=i<=0;
+    pv.onclick=()=>goFilter(FK[i-1],'r');
+    const nx=document.createElement('button');nx.className='f-arr';nx.textContent='›';nx.title='次の項目';nx.disabled=i>=FK.length-1;
+    nx.onclick=()=>goFilter(FK[i+1],'l');
+    const t=document.createElement('div');t.className='f-title';
+    t.innerHTML=`${esc(FNAME[curK]||'')}<span class="f-pg">${i+1}/${FK.length}</span><small id="f-count">該当 ${fltCount}件</small>`;
+    const dn=document.createElement('button');dn.className='f-done';dn.textContent='完了';dn.onclick=closeFilter;
+    h.append(pv,t,nx,dn);
+    return h;
+  };
+
+  const renderFilterPanel=(slide)=>{
     const d=$('f-opts');
     if(!curK){d.classList.remove('open');return;}
     d.innerHTML='';
+    d.appendChild(buildFHead());
+    const body=document.createElement('div');body.className='f-body'+(slide?' slide-'+slide:'');
+    d.appendChild(body);
 
     if(curK==='pref'){
-      renderPrefTwoStage(d);
+      renderPrefTwoStage(body);
       d.classList.add('open');
       return;
     }
@@ -1470,7 +1519,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         listWrap.appendChild(c);
       });
     }
-    d.appendChild(listWrap);
+    body.appendChild(listWrap);
 
     const ctrl=document.createElement('div');ctrl.className='filter-ctrl';
     const inp=document.createElement('input');inp.placeholder='新しい項目を追加...';
@@ -1485,7 +1534,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     delB.textContent=delMode?'完了':'削除';
     delB.onclick=()=>{delMode=!delMode;renderFilterPanel();};
     ctrl.append(inp,addB,delB);
-    d.appendChild(ctrl);
+    body.appendChild(ctrl);
     d.classList.add('open');
   };
 
@@ -1497,15 +1546,31 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('b-rst').onclick=()=>{flt={g1:[],g2:[],pref:[],city:[],dir:[]};$('f-opts').classList.remove('open');curK=null;delMode=false;activeRegion=null;rnd();};
 
   document.querySelectorAll('.filter-btn').forEach(b=>b.onclick=()=>{
-    const k=b.dataset.k,d=$('f-opts');
-    if(curK===k&&d.classList.contains('open')){d.classList.remove('open');curK=null;delMode=false;rnd();return;}
-    curK=k;delMode=false;
-    if(k==='pref'&&!activeRegion&&flt.pref.length){
-      const found=REGIONS.find(r=>r.prefs.some(p=>flt.pref.includes(p)));
-      if(found)activeRegion=found.name;
-    }
-    renderFilterPanel();rnd();
+    const k=b.dataset.k;
+    if(curK===k&&$('f-opts').classList.contains('open')){closeFilter();return;}
+    const a=FK.indexOf(curK),n=FK.indexOf(k);
+    goFilter(k,(curK&&a>=0)?(n>a?'l':'r'):'');
   });
+
+  /* v21: 絞り込みウィンドウを左右スワイプで項目切替（画面の両端は「戻る」操作と衝突するため反応させない） */
+  (()=>{
+    const p=$('f-opts');let sx=0,sy=0,ok=false;
+    p.addEventListener('touchstart',e=>{
+      const t=e.touches[0];sx=t.clientX;sy=t.clientY;
+      ok=e.touches.length===1&&sx>28&&sx<window.innerWidth-28&&!e.target.closest('input,textarea');
+    },{passive:true});
+    p.addEventListener('touchcancel',()=>{ok=false;},{passive:true});
+    p.addEventListener('touchend',e=>{
+      if(!ok||!curK)return;ok=false;
+      const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+      if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return;
+      const i=FK.indexOf(curK);
+      if(dx<0&&i<FK.length-1)goFilter(FK[i+1],'l');
+      else if(dx>0&&i>0)goFilter(FK[i-1],'r');
+    },{passive:true});
+  })();
+
+  $('b-base-clr').onclick=()=>{sortBaseId=null;rnd();const l=$('list');if(l)l.scrollTop=0;};
 
   $('b-geo').onclick=async()=>{
     const q=$('q-geo').value.trim();if(!q||!map)return;
@@ -1560,13 +1625,21 @@ document.addEventListener('DOMContentLoaded',()=>{
       return true;
     });
 
+    fltCount=filtered.length;
+    const fc=$('f-count');if(fc)fc.textContent='該当 '+fltCount+'件';
+
+    let baseSpot=sortBaseId!=null?spots.find(x=>x.id===sortBaseId):null;
+    const baseC=baseSpot?getSpotCoords(baseSpot):null;
+    if(!baseC){baseSpot=null;sortBaseId=null;}
+    const origin=baseC||curPos;
+
     const items=filtered.map(s=>{
       const c=getSpotCoords(s);
-      const dist=(curPos&&c)?calcDistKm(curPos.lat,curPos.lng,c.lat,c.lng):null;
+      const dist=(origin&&c)?calcDistKm(origin.lat,origin.lng,c.lat,c.lng):null;
       return {s,c,dist};
     });
 
-    if(curPos){
+    if(origin){
       items.sort((a,b)=>{
         if(a.dist!=null&&b.dist!=null)return a.dist-b.dist;
         if(a.dist!=null)return -1;
@@ -1577,12 +1650,39 @@ document.addEventListener('DOMContentLoaded',()=>{
 
     $('cnt').textContent=`登録ポイント一覧 (${items.length}件)`;
 
+    const bar=$('base-bar');
+    if(bar){
+      if(baseSpot){bar.style.display='flex';$('base-name').textContent='📌 '+(baseSpot.name||'名称未設定')+' から近い順（直線距離）';}
+      else bar.style.display='none';
+    }
+    const sb=$('sort-badge');
+    if(baseSpot){if(!sb.textContent.startsWith('📌'))sb.dataset.orig=sb.textContent;sb.textContent='📌 選んだポイントから近い順';}
+    else if(sb.textContent.startsWith('📌')){sb.textContent=sb.dataset.orig||'📍 現在地から近い順';}
+
+    const makePopup=(sp)=>{
+      const w=document.createElement('div');
+      const nm=document.createElement('b');nm.textContent=sp.name||'';
+      const isBase=sortBaseId===sp.id;
+      const btn=document.createElement('button');
+      btn.textContent=isBase?'✕ 基準を解除':'📍 ここから近い順';
+      btn.style.cssText='display:block;width:100%;margin-top:6px;padding:6px 8px;border:none;border-radius:6px;background:#2563eb;color:#fff;font-size:12px;font-weight:bold;cursor:pointer';
+      btn.onclick=()=>{
+        if(isBase){sortBaseId=null;}
+        else{sortBaseId=sp.id;activeSpotId=sp.id;}
+        if(map)map.closePopup();
+        rnd();
+        const l=$('list');if(l)l.scrollTop=0;
+      };
+      w.append(nm,btn);
+      return w;
+    };
+
     if(sMarks){
       sMarks.clearLayers();markersById={};
       items.forEach(({s,c})=>{
         if(c){
           const isAct=s.id===activeSpotId;
-          const mk=L.marker([c.lat,c.lng],{icon:isAct?redIcon:blueIcon,zIndexOffset:isAct?1000:0}).bindPopup(`<b>${esc(s.name)}</b>`);
+          const mk=L.marker([c.lat,c.lng],{icon:isAct?redIcon:blueIcon,zIndexOffset:isAct?1000:0}).bindPopup(makePopup(s));
           mk.addTo(sMarks);markersById[s.id]=mk;
         }
       });
@@ -1630,7 +1730,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       const metaHtml=(f.meta&&metaText)?`<div class="c-meta">${esc(metaText)}</div>`:'';
       const dmsHtml=(f.dms&&dmsText)?`<div class="c-dms">${esc(dmsText)}</div>`:'';
       const noteHtml=(f.note&&s.note)?`<div class="c-note">${esc(s.note)}</div>`:'';
-      const distBadge=(f.dist&&dist!=null)?`<span class="c-dist">📏 ${fmtDist(dist)}</span>`:'';
+      const distBadge=(f.dist&&dist!=null)?((baseSpot&&s.id===baseSpot.id)?'<span class="c-dist">📌 基準</span>':`<span class="c-dist">📏 ${fmtDist(dist)}</span>`):'';
 
       const rt=document.createElement('div');rt.className='c-right';
       rt.innerHTML=`
