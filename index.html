@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v28 (public) -->
+<!-- spot-manager v29 (public) -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -365,7 +365,7 @@ body.tab2 .filter-options{max-height:30dvh}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v28）</div>
+    <div class="m-title">⚙️ アプリ設定（v29）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -1932,7 +1932,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     crStop();let last=performance.now();
     const tick=now=>{
       const dt=Math.min(40,now-last);last=now;
-      crOff-=crV*dt;crV*=Math.exp(-dt/350);crPaint();
+      crOff+=crV*dt;crV*=Math.exp(-dt/350);crPaint();
       if(Math.abs(crV)>0.02)crRaf=requestAnimationFrame(tick);else crRaf=null;
     };
     crRaf=requestAnimationFrame(tick);
