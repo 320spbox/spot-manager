@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v26 (public) -->
+<!-- spot-manager v27 (public) -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -252,6 +252,11 @@ body.tab2>.map-resizer{display:none}
 body.tab2.map-right>#map-wrap{grid-column:2;border-right:none;border-left:1px solid #1e293b}
 body.tab2.map-right>.search-area,body.tab2.map-right>.list-section{grid-column:1}
 body.tab2 .filter-options{max-height:30dvh}
+
+/* v27: 条件ボタン列のループ（ヌルっと無限スクロール） */
+.filter-row.loop{position:relative;display:block;overflow:hidden;height:34px;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.filter-row.loop .filter-btn{position:absolute;left:0;top:0;height:100%;flex:none;will-change:transform}
+@media (orientation:landscape) and (max-height:520px){body.tab2 .filter-row.loop{height:28px}}
 </style>
 </head>
 <body>
@@ -279,7 +284,7 @@ body.tab2 .filter-options{max-height:30dvh}
       <button class="btn-sm" id="b-rst">リセット</button>
     </div>
   </div>
-  <div class="filter-row">
+  <div class="filter-row" id="f-row">
     <button class="filter-btn" data-k="g1">G1</button>
     <button class="filter-btn" data-k="g2">G2</button>
     <button class="filter-btn" data-k="pref" title="都道府県">
@@ -360,7 +365,7 @@ body.tab2 .filter-options{max-height:30dvh}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v26）</div>
+    <div class="m-title">⚙️ アプリ設定（v27）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -1138,7 +1143,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(!p||p.app!=='spot-manager'||!Array.isArray(p.spots)){alert('このアプリのバックアップファイルではありません。');return;}
     if(p.kind==='share'){await importShared(p);return;}
     let list=p.spots.map(cleanSpot).filter(Boolean);
-    const replace=confirm(`${list.length}件のポイントを読み込みます。\n\nOK：現在のデータを全て置き換える\nキャンセル：現在のデータに追加する`);
+    const replace=confirm(`${list.length}件のポイントを読み込みます。\n\nOK：現在のデータを全て置き換える\nキャンセル：現在のデータに追加する\n\n※ 表示などの設定は、この端末のまま変わりません。`);
     if(!replace){const have=new Set(spots.map(x=>x.uid).filter(Boolean));list=list.filter(o=>!o.uid||!have.has(o.uid));}
     const tx=db.transaction('s','readwrite');const st=tx.objectStore('s');
     if(replace)st.clear();
@@ -1147,7 +1152,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       try{
         localStorage.setItem('spot_custom_opts',JSON.stringify(mergeOpts(readLS('spot_custom_opts'),p.customOpts)));
         localStorage.setItem('spot_hidden_opts',JSON.stringify(replace?(p.hiddenOpts||{}):mergeOpts(readLS('spot_hidden_opts'),p.hiddenOpts)));
-        if(replace&&p.appSettings)localStorage.setItem('spot_app_settings',JSON.stringify(p.appSettings));
+        /* v27: 表示などの設定は端末ごとのものなので、バックアップの設定では上書きしない */
       }catch{}
       alert('読み込みました。画面を再読み込みします。');location.reload();
     };
@@ -1826,14 +1831,15 @@ document.addEventListener('DOMContentLoaded',()=>{
       if(found)activeRegion=found.name;
     }
     renderFilterPanel(slide);rnd();
+    if(typeof crReveal==='function')crReveal(k);
   };
   const buildFHead=()=>{
     const h=document.createElement('div');h.className='f-head';
     const i=FK.indexOf(curK);
-    const pv=document.createElement('button');pv.className='f-arr';pv.textContent='‹';pv.title='前の項目';pv.disabled=i<=0;
-    pv.onclick=()=>goFilter(FK[i-1],'r');
-    const nx=document.createElement('button');nx.className='f-arr';nx.textContent='›';nx.title='次の項目';nx.disabled=i>=FK.length-1;
-    nx.onclick=()=>goFilter(FK[i+1],'l');
+    const pv=document.createElement('button');pv.className='f-arr';pv.textContent='‹';pv.title='前の項目';
+    pv.onclick=()=>goFilter(FK[(i-1+FK.length)%FK.length],'r');
+    const nx=document.createElement('button');nx.className='f-arr';nx.textContent='›';nx.title='次の項目';
+    nx.onclick=()=>goFilter(FK[(i+1)%FK.length],'l');
     const t=document.createElement('div');t.className='f-title';
     t.innerHTML=`${esc(FNAME[curK]||'')}<span class="f-pg">${i+1}/${FK.length}</span><small id="f-count">該当 ${fltCount}件</small>`;
     const dn=document.createElement('button');dn.className='f-done';dn.textContent='完了';dn.onclick=closeFilter;
@@ -1902,6 +1908,87 @@ document.addEventListener('DOMContentLoaded',()=>{
   };
   $('b-rst').onclick=()=>{flt={g1:[],g2:[],pref:[],city:[],dir:[]};$('f-opts').classList.remove('open');curK=null;delMode=false;activeRegion=null;rnd();};
 
+  /* v27: 条件ボタン列を、指に合わせて無限にループ（慣性つき） */
+  const crRow=$('f-row');
+  const crBtns=[...crRow.querySelectorAll('.filter-btn')];
+  let crOff=0,crStep=100,crL=500,crLoop=false,crV=0,crRaf=null,crAnim=null,crJustDragged=false;
+  const crPaint=()=>{
+    if(!crLoop)return;
+    crBtns.forEach((b,i)=>{
+      const x=(((i*crStep-crOff+crStep)%crL)+crL)%crL-crStep;
+      b.style.transform=`translateX(${x}px)`;
+    });
+  };
+  const crLayout=()=>{
+    const W=crRow.clientWidth;if(!W)return;
+    crLoop=W<560;
+    crRow.classList.toggle('loop',crLoop);
+    if(!crLoop){crBtns.forEach(b=>{b.style.transform='';b.style.width='';});return;}
+    crStep=W/3.5;crL=crBtns.length*crStep;
+    crBtns.forEach(b=>{b.style.width=(crStep-6)+'px';});
+    crPaint();
+  };
+  const crStop=()=>{if(crRaf){cancelAnimationFrame(crRaf);crRaf=null;}if(crAnim){cancelAnimationFrame(crAnim);crAnim=null;}};
+  const crInertia=()=>{
+    crStop();let last=performance.now();
+    const tick=now=>{
+      const dt=Math.min(40,now-last);last=now;
+      crOff-=crV*dt;crV*=Math.exp(-dt/350);crPaint();
+      if(Math.abs(crV)>0.02)crRaf=requestAnimationFrame(tick);else crRaf=null;
+    };
+    crRaf=requestAnimationFrame(tick);
+  };
+  let crDrag=false,crMoved=false,crStartX=0,crLastX=0,crLastT=0;
+  crRow.addEventListener('pointerdown',e=>{
+    if(!crLoop)return;
+    crStop();crDrag=true;crMoved=false;crStartX=crLastX=e.clientX;crLastT=performance.now();crV=0;
+  });
+  crRow.addEventListener('pointermove',e=>{
+    if(!crDrag)return;
+    if(!crMoved){
+      if(Math.abs(e.clientX-crStartX)<6)return;
+      crMoved=true;try{crRow.setPointerCapture(e.pointerId);}catch{}
+    }
+    const now=performance.now(),dx=e.clientX-crLastX,dt=Math.max(1,now-crLastT);
+    crV=0.7*crV+0.3*(-dx/dt);
+    crOff-=dx;crLastX=e.clientX;crLastT=now;crPaint();
+  });
+  const crEnd=()=>{
+    if(!crDrag)return;crDrag=false;
+    if(crMoved){
+      crJustDragged=true;setTimeout(()=>{crJustDragged=false;},0);
+      if(performance.now()-crLastT>120)crV=0;
+      if(Math.abs(crV)>0.02)crInertia();
+    }
+  };
+  crRow.addEventListener('pointerup',crEnd);
+  crRow.addEventListener('pointercancel',crEnd);
+  crRow.addEventListener('click',e=>{if(crJustDragged){e.stopPropagation();e.preventDefault();}},true);
+  crRow.addEventListener('wheel',e=>{
+    if(!crLoop||Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;
+    e.preventDefault();crStop();crOff+=e.deltaX;crPaint();
+  },{passive:false});
+  const crReveal=k=>{
+    if(!crLoop)return;
+    const i=crBtns.findIndex(b=>b.dataset.k===k);if(i<0)return;
+    const W=crRow.clientWidth,bw=crStep-6;
+    const x=(((i*crStep-crOff+crStep)%crL)+crL)%crL-crStep;
+    if(x>=0&&x+bw<=W)return;
+    let d=x-(W-bw)/2;
+    d=((d%crL)+crL+crL/2)%crL-crL/2;
+    crStop();
+    const from=crOff,t0=performance.now(),dur=260;
+    const step=now=>{
+      const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3);
+      crOff=from+d*e;crPaint();
+      if(p<1)crAnim=requestAnimationFrame(step);else crAnim=null;
+    };
+    crAnim=requestAnimationFrame(step);
+  };
+  if(window.ResizeObserver)new ResizeObserver(crLayout).observe(crRow);
+  window.addEventListener('resize',crLayout);
+  crLayout();
+
   document.querySelectorAll('.filter-btn').forEach(b=>b.onclick=()=>{
     const k=b.dataset.k;
     if(curK===k&&$('f-opts').classList.contains('open')){closeFilter();return;}
@@ -1922,8 +2009,8 @@ document.addEventListener('DOMContentLoaded',()=>{
       const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
       if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return;
       const i=FK.indexOf(curK);
-      if(dx<0&&i<FK.length-1)goFilter(FK[i+1],'l');
-      else if(dx>0&&i>0)goFilter(FK[i-1],'r');
+      if(dx<0)goFilter(FK[(i+1)%FK.length],'l');
+      else if(dx>0)goFilter(FK[(i-1+FK.length)%FK.length],'r');
     },{passive:true});
   })();
 
