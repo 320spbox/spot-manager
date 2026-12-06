@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v25 (public) -->
+<!-- spot-manager v26 (public) -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -213,19 +213,37 @@ header h1{font-size:15px;font-weight:700}
 .c-tools{display:flex;gap:4px;flex-shrink:0}
 .c-dms.cp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer}
 
-/* v25: ピン確認バー */
-.pin-bar{position:absolute;left:8px;right:54px;bottom:8px;z-index:600;background:rgba(15,23,42,.96);border:1px solid #3b82f6;border-radius:10px;padding:6px 8px;display:none;flex-direction:column;gap:5px}
-.pin-msg{font-size:12px;font-weight:bold;color:#e2e8f0}
-.pin-coord{font-size:10px;font-weight:normal;color:#94a3b8;margin-left:6px}
-.pin-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.pin-nudge{display:flex;gap:4px}
-.pin-nudge button{width:32px;height:30px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:14px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none}
-.pin-nudge button:active{background:#334155}
-.pin-ok{background:#2563eb;color:#fff;border:1px solid #60a5fa;padding:0 12px;height:30px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer}
-.pin-no{background:#1e293b;color:#e2e8f0;border:1px solid #475569;padding:0 10px;height:30px;border-radius:6px;font-size:12px;cursor:pointer}
+/* v26: ピンのまわりの矢印と、下の「登録する／やめる」 */
+.pin-ui{position:absolute;left:0;top:0;width:0;height:0;z-index:600;display:none;pointer-events:none}
+.pin-ui button,.pin-ui .pin-box{pointer-events:auto}
+.pn{position:absolute;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:1px solid rgba(96,165,250,.9);background:rgba(15,23,42,.62);color:#fff;font-size:15px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;display:flex;align-items:center;justify-content:center;padding:0}
+.pn:active{background:rgba(37,99,235,.85)}
+.pn-u{left:0;top:-40px}.pn-l{left:-46px;top:0}.pn-r{left:46px;top:0}.pn-d{left:0;top:52px}
+.pin-box{position:absolute;left:0;top:78px;transform:translateX(-50%);width:196px;background:rgba(15,23,42,.93);border:1px solid #3b82f6;border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;align-items:center}
+.pin-msg{font-size:12px;font-weight:bold;color:#e2e8f0;white-space:nowrap}
+.pin-coord{font-size:10px;color:#94a3b8}
+.pin-row{display:flex;gap:6px;width:100%}
+.pin-ok{flex:1;background:#2563eb;color:#fff;border:1px solid #60a5fa;height:32px;border-radius:6px;font-size:13px;font-weight:bold;cursor:pointer}
+.pin-no{background:#1e293b;color:#e2e8f0;border:1px solid #475569;padding:0 10px;height:32px;border-radius:6px;font-size:12px;cursor:pointer}
+/* v26: 左右の境界線・入れ替えボタン・横向きスマホ向けの縮小 */
+#col-resizer{display:none;position:absolute;width:16px;bottom:0;z-index:1200;cursor:col-resize;touch-action:none;align-items:center;justify-content:center}
+#col-resizer::before{content:"";width:4px;height:44px;border-radius:2px;background:#475569}
+#col-resizer:hover::before,#col-resizer.dragging::before{background:#38bdf8}
+#b-swap{display:none}
+body.tab2 #b-swap{display:inline-block}
+@media (orientation:landscape) and (max-height:520px){
+  body.tab2>header{padding:5px 12px}
+  body.tab2 header h1{font-size:13px}
+  body.tab2 .search-area{padding:4px 8px}
+  body.tab2 .search-header{margin-bottom:3px}
+  body.tab2 .filter-btn{padding:3px 4px}
+  body.tab2 .geo-search{margin-top:4px}
+  body.tab2 .geo-search input{padding:3px 8px}
+  body.tab2 .filter-options{max-height:22dvh;margin-top:4px}
+}
 /* v25: 広い画面で地図と一覧を左右に並べる */
-body.tab2{display:grid;grid-template-columns:58fr 42fr;grid-template-rows:auto auto minmax(0,1fr)}
-body.tab2.map-right{grid-template-columns:42fr 58fr}
+body.tab2{display:grid;position:relative;grid-template-columns:var(--mapw,58%) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+body.tab2.map-right{grid-template-columns:minmax(0,1fr) var(--mapw,58%)}
 body.tab2>header{grid-column:1/-1;grid-row:1}
 body.tab2>#map-wrap{grid-column:1;grid-row:2/4;height:auto!important;min-height:0;border-right:1px solid #1e293b}
 body.tab2>.search-area{grid-column:2;grid-row:2}
@@ -284,12 +302,15 @@ body.tab2 .filter-options{max-height:30dvh}
 <div id="map-wrap">
   <div id="map"></div>
   <div class="hint">💡 地図をタップするとピンが立ちます（位置を調整して登録）</div>
-  <div class="pin-bar" id="pin-bar">
-    <div class="pin-msg">📍 この位置で登録しますか？<span class="pin-coord" id="pin-coord"></span></div>
-    <div class="pin-row">
-      <div class="pin-nudge"><button type="button" data-d="l" title="左へ">◀</button><button type="button" data-d="u" title="上へ">▲</button><button type="button" data-d="d" title="下へ">▼</button><button type="button" data-d="r" title="右へ">▶</button></div>
-      <button type="button" class="pin-ok" id="pin-ok">登録する</button>
-      <button type="button" class="pin-no" id="pin-no">やめる</button>
+  <div class="pin-ui" id="pin-ui">
+    <button type="button" class="pn pn-u" data-d="u" title="上へ">▲</button>
+    <button type="button" class="pn pn-l" data-d="l" title="左へ">◀</button>
+    <button type="button" class="pn pn-r" data-d="r" title="右へ">▶</button>
+    <button type="button" class="pn pn-d" data-d="d" title="下へ">▼</button>
+    <div class="pin-box">
+      <div class="pin-msg">📍 この位置で登録しますか？</div>
+      <div class="pin-coord" id="pin-coord"></div>
+      <div class="pin-row"><button type="button" class="pin-ok" id="pin-ok">登録する</button><button type="button" class="pin-no" id="pin-no">やめる</button></div>
     </div>
   </div>
   <button class="btn-loc" id="b-loc" title="現在地へ移動">
@@ -297,12 +318,14 @@ body.tab2 .filter-options{max-height:30dvh}
   </button>
 </div>
 <div class="map-resizer" id="map-resizer" title="上下にドラッグして地図の高さを調整"></div>
+<div id="col-resizer" title="左右にドラッグして幅を調整"></div>
 
 <div class="list-section">
   <div class="list-head">
     <div class="list-head-left">
       <button class="size-quick-btn" id="b-size-quick" title="一覧の高さを切替">表示: 大</button>
       <button class="size-quick-btn" id="b-sh-in2" title="共有データを読み込む">📥</button>
+      <button class="size-quick-btn" id="b-swap" title="地図と一覧の左右を入れ替え">⇄</button>
       <span id="cnt">登録ポイント一覧 (0件)</span>
     </div>
     <div class="list-head-right">
@@ -337,7 +360,7 @@ body.tab2 .filter-options{max-height:30dvh}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v25）</div>
+    <div class="m-title">⚙️ アプリ設定（v26）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -379,8 +402,7 @@ body.tab2 .filter-options{max-height:30dvh}
       <div class="set-sub-note">※ 選んだ地図アプリで、目的地までのルート（車）を開きます。車ボタンも同じ動きです。Yahoo!マップは日本国内向けです。</div>
       <div class="set-sub-note" style="margin-top:8px">タブレット・広い画面での並べ方</div>
       <select id="sel-tabmode" style="width:100%;box-sizing:border-box;background:#0b1220;border:1px solid #334155;color:#e2e8f0;border-radius:6px;padding:8px;font-size:13px">
-        <option value="auto">自動（タブレットの横向きだけ）</option>
-        <option value="always">広い画面なら常に並べる（PCも）</option>
+        <option value="auto">自動（横長で幅700px以上：スマホ横向き・タブレット・PC）</option>
         <option value="off">並べない</option>
       </select>
       <div class="set-sub-note" style="margin-top:8px">並べたときの地図の位置</div>
@@ -388,7 +410,7 @@ body.tab2 .filter-options{max-height:30dvh}
         <option value="left">地図が左・一覧が右</option>
         <option value="right">地図が右・一覧が左</option>
       </select>
-      <div class="set-sub-note">※ 並べるのは、画面が広い横向きのときだけです。スマホや縦向きは、今までの上下の表示です。</div>
+      <div class="set-sub-note">※ 並べるのは、横長で幅が700px以上のときだけです。縦向きは、今までの上下の表示です。左右の境界線は、ドラッグで動かせます。</div>
     </div>
 
     <div class="set-sec">
@@ -650,7 +672,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       if(savedS.fanSide==='left'||savedS.fanSide==='right')appSettings.fanSide=savedS.fanSide;
       if(savedS.swipeDir==='left'||savedS.swipeDir==='right')appSettings.swipeDir=savedS.swipeDir;
       if(savedS.routeApp==='google'||savedS.routeApp==='yahoo'||(savedS.routeApp==='apple'&&showApple))appSettings.routeApp=savedS.routeApp;
-      if(['auto','always','off'].includes(savedS.tabMode))appSettings.tabMode=savedS.tabMode;
+      if(savedS.tabMode==='off')appSettings.tabMode='off';else if(savedS.tabMode==='auto'||savedS.tabMode==='always')appSettings.tabMode='auto';
       if(savedS.tabSide==='left'||savedS.tabSide==='right')appSettings.tabSide=savedS.tabSide;
     }
   }catch{}
@@ -801,17 +823,46 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('sel-tabmode').onchange=e=>{appSettings.tabMode=e.target.value;saveAppSettings();applyTabLayout();};
   $('sel-tabside').onchange=e=>{appSettings.tabSide=e.target.value;saveAppSettings();applyTabLayout();};
   /* v25: 広い画面で、地図と一覧を左右に並べる */
-  const mqTab=window.matchMedia('(min-width:700px) and (orientation:landscape) and (pointer:coarse)');
-  const mqWide=window.matchMedia('(min-width:900px) and (orientation:landscape)');
+  const mqTab=window.matchMedia('(min-width:700px) and (orientation:landscape)');
+  const colRes=$('col-resizer');
+  const placeColRes=()=>{
+    if(!document.body.classList.contains('tab2')){colRes.style.display='none';return;}
+    const r=$('map-wrap').getBoundingClientRect();
+    const hb=document.querySelector('header').getBoundingClientRect().bottom;
+    const x=appSettings.tabSide==='right'?r.left:r.right;
+    colRes.style.display='flex';colRes.style.left=(x-8)+'px';colRes.style.top=hb+'px';
+  };
   const applyTabLayout=()=>{
-    const m=appSettings.tabMode;
-    const on=(m==='always'&&mqWide.matches)||(m==='auto'&&mqTab.matches);
+    const on=appSettings.tabMode!=='off'&&mqTab.matches;
     document.body.classList.toggle('tab2',on);
     document.body.classList.toggle('map-right',on&&appSettings.tabSide==='right');
-    if(map)setTimeout(()=>map.invalidateSize({animate:false}),60);
+    placeColRes();
+    setTimeout(()=>{placeColRes();if(map)map.invalidateSize({animate:false});},80);
   };
-  [mqTab,mqWide].forEach(q=>{if(q.addEventListener)q.addEventListener('change',applyTabLayout);else if(q.addListener)q.addListener(applyTabLayout);});
+  if(mqTab.addEventListener)mqTab.addEventListener('change',applyTabLayout);else if(mqTab.addListener)mqTab.addListener(applyTabLayout);
   window.addEventListener('resize',applyTabLayout);
+  try{const w=parseFloat(localStorage.getItem('spot_map_w'));if(w>=30&&w<=75)document.body.style.setProperty('--mapw',w+'%');}catch{}
+  let colDrag=false;
+  colRes.addEventListener('pointerdown',e=>{e.preventDefault();colDrag=true;colRes.classList.add('dragging');try{colRes.setPointerCapture(e.pointerId);}catch{}});
+  colRes.addEventListener('pointermove',e=>{
+    if(!colDrag)return;
+    let pct=e.clientX/window.innerWidth*100;
+    if(appSettings.tabSide==='right')pct=100-pct;
+    pct=Math.min(75,Math.max(30,pct));
+    document.body.style.setProperty('--mapw',pct.toFixed(1)+'%');
+    placeColRes();
+    if(map)map.invalidateSize({animate:false});
+  });
+  const endColDrag=()=>{
+    if(!colDrag)return;colDrag=false;colRes.classList.remove('dragging');
+    try{localStorage.setItem('spot_map_w',String(parseFloat(document.body.style.getPropertyValue('--mapw'))));}catch{}
+  };
+  colRes.addEventListener('pointerup',endColDrag);
+  colRes.addEventListener('pointercancel',endColDrag);
+  $('b-swap').onclick=()=>{
+    appSettings.tabSide=appSettings.tabSide==='right'?'left':'right';
+    saveAppSettings();$('sel-tabside').value=appSettings.tabSide;applyTabLayout();
+  };
   applyTabLayout();
 
   syncListSizeUI();
@@ -1336,36 +1387,74 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
   };
 
-  /* v25: タップ → ピン → 「登録しますか？」→ 微調整 → 登録画面 */
-  let pendingLL=null;
-  const pinBar=$('pin-bar');
+  /* v26: タップ → ピン → ピンのまわりの矢印で微調整 → 「登録する」 */
+  let pendingLL=null,prevMapH=null,pinEvBound=false;
   const mapHint=document.querySelector('#map-wrap .hint');
-  const updatePinBar=()=>{$('pin-coord').textContent=pendingLL?`${pendingLL.lat.toFixed(6)}, ${pendingLL.lng.toFixed(6)}`:'';};
-  const hidePinBar=()=>{pendingLL=null;pinBar.style.display='none';if(mapHint)mapHint.style.display='';};
+  const pinUI=$('pin-ui');
+  const placePinUI=()=>{
+    if(!pendingLL||!map)return;
+    const p=map.latLngToContainerPoint(pendingLL);
+    pinUI.style.left=p.x+'px';pinUI.style.top=(p.y-26)+'px';
+    $('pin-coord').textContent=`${pendingLL.lat.toFixed(6)}, ${pendingLL.lng.toFixed(6)}`;
+  };
+  const hidePinBar=()=>{
+    pendingLL=null;pinUI.style.display='none';
+    if(mapHint)mapHint.style.display='';
+    if(prevMapH!==null){
+      mapWrap.style.height=prevMapH;prevMapH=null;
+      if(map)setTimeout(()=>map.invalidateSize({animate:false}),30);
+    }
+  };
   const cancelPin=()=>{if(tMark&&map){map.removeLayer(tMark);tMark=null;}hidePinBar();};
+  const keepPinInView=()=>{
+    if(!pendingLL||!map)return;
+    const sz=map.getSize(),p=map.latLngToContainerPoint(pendingLL);
+    const mx=Math.min(110,Math.max(40,sz.x*0.3)),top=70,bot=Math.min(150,Math.max(60,sz.y-top-40));
+    const cy=p.y-26;let dx=0,dy=0;
+    if(p.x<mx)dx=p.x-mx;else if(p.x>sz.x-mx)dx=p.x-(sz.x-mx);
+    if(cy<top)dy=cy-top;else if(p.y>sz.y-bot)dy=p.y-(sz.y-bot);
+    if(dx||dy)map.panBy([dx,dy],{animate:true,duration:.3});
+  };
   const startPin=(lat,lng)=>{
     if(!map)return;
     pendingLL=L.latLng(lat,lng);
     if(tMark)map.removeLayer(tMark);
     tMark=L.marker(pendingLL,{icon:redIcon,draggable:true}).addTo(map);
-    tMark.on('drag dragend',()=>{pendingLL=tMark.getLatLng();updatePinBar();});
-    pinBar.style.display='flex';if(mapHint)mapHint.style.display='none';
-    updatePinBar();
+    tMark.on('drag dragend',()=>{pendingLL=tMark.getLatLng();placePinUI();});
+    tMark.on('dragend',keepPinInView);
+    if(!pinEvBound){pinEvBound=true;map.on('move zoom zoomend moveend resize',()=>{if(pendingLL)placePinUI();});}
+    if(!document.body.classList.contains('tab2')){
+      const h=mapWrap.getBoundingClientRect().height;
+      if(h<300&&prevMapH===null){prevMapH=mapWrap.style.height;mapWrap.style.height='300px';map.invalidateSize({animate:false});}
+    }
+    if(mapHint)mapHint.style.display='none';
+    pinUI.style.display='block';
+    placePinUI();keepPinInView();
   };
-  const nudgePin=dir=>{
+  const nudgePin=(dir,st=3)=>{
     if(!pendingLL||!tMark||!map)return;
-    const st=3;
     const p=map.latLngToContainerPoint(pendingLL);
     const dx=dir==='l'?-st:dir==='r'?st:0,dy=dir==='u'?-st:dir==='d'?st:0;
     pendingLL=map.containerPointToLatLng(L.point(p.x+dx,p.y+dy));
-    tMark.setLatLng(pendingLL);updatePinBar();
+    tMark.setLatLng(pendingLL);placePinUI();
   };
-  pinBar.querySelectorAll('.pin-nudge button').forEach(b=>{
+  pinUI.querySelectorAll('.pn').forEach(b=>{
     let t1=null,t2=null;
     const stop=()=>{clearTimeout(t1);clearInterval(t2);t1=t2=null;};
     b.addEventListener('pointerdown',e=>{e.preventDefault();stop();nudgePin(b.dataset.d);t1=setTimeout(()=>{t2=setInterval(()=>nudgePin(b.dataset.d),90);},420);});
     ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,stop));
   });
+  /* PC：矢印キーで微調整（Shiftで大きく）、Enterで登録、Escでやめる */
+  document.addEventListener('keydown',e=>{
+    if(!pendingLL)return;
+    if($('reg-m').classList.contains('open')||$('set-m').classList.contains('open'))return;
+    const t=e.target;
+    if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
+    const km={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d'};
+    if(km[e.key]){e.preventDefault();e.stopPropagation();nudgePin(km[e.key],e.shiftKey?12:3);}
+    else if(e.key==='Enter'){if(t&&t.tagName==='BUTTON')return;e.preventDefault();$('pin-ok').click();}
+    else if(e.key==='Escape'){cancelPin();}
+  },true);
   $('pin-no').onclick=cancelPin;
   $('pin-ok').onclick=async()=>{
     if(!pendingLL)return;
