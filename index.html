@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v29 (public) -->
+<!-- spot-manager v30 (public) -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -95,16 +95,18 @@ header h1{font-size:15px;font-weight:700}
 .cam-bar .shot{width:68px;height:68px;border-radius:50%;background:#fff;border:5px solid #9ca3af;padding:0}
 .cam-bar .done{background:#2563eb}
 #list{padding-bottom:84px}
-.fan{position:fixed;bottom:env(safe-area-inset-bottom,0px);width:0;height:0;z-index:1500;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.fan{--fan-op:1;position:fixed;bottom:env(safe-area-inset-bottom,0px);width:0;height:0;z-index:1500;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .fan.left{left:0}.fan.right{right:0}
 .fan-dim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1400;display:none}
-.fan-core{position:absolute;bottom:-62px;width:124px;height:124px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#2563eb,#1d4ed8);box-shadow:0 0 14px rgba(0,0,0,.5);touch-action:none;-webkit-tap-highlight-color:transparent;z-index:2}
+.fan-core{position:absolute;bottom:-62px;width:124px;height:124px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#2563eb,#1d4ed8);box-shadow:0 0 14px rgba(0,0,0,.5);opacity:var(--fan-op);touch-action:none;-webkit-tap-highlight-color:transparent;z-index:2}
 .fan.left .fan-core{left:-62px}.fan.right .fan-core{right:-62px}
 .fan-core b{position:absolute;bottom:78px;color:#fff;font-size:18px;line-height:1;transform:rotate(-45deg)}
 .fan.left .fan-core b{left:78px}.fan.right .fan-core b{right:78px;transform:rotate(45deg)}
-.fan-item{position:absolute;width:48px;height:48px;border-radius:50%;border:none;background:#1f2937;color:#fff;font-size:22px;box-shadow:0 4px 12px rgba(0,0,0,.5);opacity:0;transform:scale(.3);pointer-events:none;transition:transform .15s,opacity .15s,background .15s;z-index:1;-webkit-tap-highlight-color:transparent;padding:0}
+.fan-item{position:absolute;width:48px;height:48px;border-radius:50%;border:none;background:rgba(31,41,55,var(--fan-op));color:#fff;font-size:22px;box-shadow:0 4px 12px rgba(0,0,0,calc(.5*var(--fan-op)));opacity:0;transform:scale(.3);pointer-events:none;transition:transform .15s,opacity .15s,background .15s;z-index:1;-webkit-tap-highlight-color:transparent;padding:0}
 .fan.open .fan-item{opacity:1;transform:scale(1);pointer-events:auto}
-.fan.open .fan-item.hot{transform:scale(1.4);background:#2563eb}
+.fan-item em{font-style:normal;display:block;opacity:var(--fan-op);transition:opacity .15s}
+.fan.open .fan-item.hot{transform:scale(1.6);background:#2563eb;z-index:3;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.fan.open .fan-item.hot em{opacity:1}
 .fan-item span{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font-size:10px;white-space:nowrap;color:#e2e8f0;text-shadow:0 1px 3px #000}
 .c-left{z-index:1;width:40%;max-height:170px;background:#0f172a;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
 .c-left img{width:100%;height:100%;max-height:170px;object-fit:contain;background:#090d16}
@@ -165,6 +167,8 @@ header h1{font-size:15px;font-weight:700}
 .add-row{display:flex;gap:6px}.add-row input{flex:1;padding:5px 8px;font-size:12px}.add-row button{background:#334155;color:#fff;border:none;padding:0 10px;border-radius:6px;font-size:12px;cursor:pointer}
 .r2{display:flex;gap:8px}.r2>div{flex:1}
 .m-foot{display:flex;gap:8px;margin-top:16px}
+/* v30: 設定ウィンドウの「完了」「初期値に戻す」を常に表示 */
+#set-m .m-foot{position:sticky;bottom:0;z-index:5;background:#111827;margin:16px -16px -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid #334155;border-radius:0 0 12px 12px}
 .btn-p{flex:1;background:#2563eb;color:#fff;border:none;padding:10px;border-radius:6px;font-weight:bold;cursor:pointer}
 .btn-c{background:#334155;color:#e2e8f0;border:none;padding:10px 16px;border-radius:6px;cursor:pointer}
 .prev{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
@@ -221,7 +225,7 @@ header h1{font-size:15px;font-weight:700}
 .pn-u{left:0;top:-40px}.pn-l{left:-46px;top:0}.pn-r{left:46px;top:0}.pn-d{left:0;top:52px}
 .pin-box{position:absolute;left:0;top:78px;transform:translateX(-50%);width:196px;background:rgba(15,23,42,.93);border:1px solid #3b82f6;border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;align-items:center}
 .pin-msg{font-size:12px;font-weight:bold;color:#e2e8f0;white-space:nowrap}
-.pin-coord{font-size:10px;color:#94a3b8}
+.pin-coord{font-size:10px;color:#94a3b8;white-space:nowrap}
 .pin-row{display:flex;gap:6px;width:100%}
 .pin-ok{flex:1;background:#2563eb;color:#fff;border:1px solid #60a5fa;height:32px;border-radius:6px;font-size:13px;font-weight:bold;cursor:pointer}
 .pin-no{background:#1e293b;color:#e2e8f0;border:1px solid #475569;padding:0 10px;height:32px;border-radius:6px;font-size:12px;cursor:pointer}
@@ -344,9 +348,9 @@ body.tab2 .filter-options{max-height:30dvh}
 <button type="button" id="b-cam" style="display:none" aria-hidden="true"></button><button type="button" id="b-open" style="display:none" aria-hidden="true"></button>
 <div class="fan-dim" id="fan-dim"></div>
 <div class="fan left" id="fan">
-  <button type="button" class="fan-item" data-act="cam" aria-label="カメラ">📷<span>カメラ</span></button>
-  <button type="button" class="fan-item" data-act="pin" aria-label="場所を登録">📍<span>登録</span></button>
-  <button type="button" class="fan-item" data-act="set" aria-label="設定">⚙️<span>設定</span></button>
+  <button type="button" class="fan-item" data-act="cam" aria-label="カメラ"><em>📷</em><span>カメラ</span></button>
+  <button type="button" class="fan-item" data-act="pin" aria-label="場所を登録"><em>📍</em><span>登録</span></button>
+  <button type="button" class="fan-item" data-act="set" aria-label="設定"><em>⚙️</em><span>設定</span></button>
   <div class="fan-core" id="fan-core" aria-label="扇メニュー"><b>⋯</b></div>
 </div>
 
@@ -365,7 +369,7 @@ body.tab2 .filter-options{max-height:30dvh}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v29）</div>
+    <div class="m-title">⚙️ アプリ設定（v30）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -377,10 +381,19 @@ body.tab2 .filter-options{max-height:30dvh}
     </div>
 
     <div class="set-sec">
+      <div class="set-sec-title">座標の表記</div>
+      <select id="sel-coordfmt" style="width:100%;box-sizing:border-box;background:#0b1220;border:1px solid #334155;color:#e2e8f0;border-radius:6px;padding:8px;font-size:13px">
+        <option value="dms">度分秒（35°26'02.9"N 134°35'22.1"E）</option>
+        <option value="dec">十進法（35.434144, 134.589472）</option>
+      </select>
+      <div class="set-sub-note">※ ピンの吹き出し、📋座標コピー、共有の文章、一覧の座標に使います。登録画面の座標欄は、度分秒のままです。</div>
+    </div>
+
+    <div class="set-sec">
       <div class="set-sec-title">【大表示のとき】一覧の右側に表示する情報</div>
       <label class="chk-row"><span>ジャンルタグ（G1・G2）</span><input type="checkbox" id="chk-tags"></label>
       <label class="chk-row"><span>都道府県・市区町村・方角</span><input type="checkbox" id="chk-meta"></label>
-      <label class="chk-row"><span>座標（度分秒表記）</span><input type="checkbox" id="chk-dms"></label>
+      <label class="chk-row"><span>座標</span><input type="checkbox" id="chk-dms"></label>
       <label class="chk-row"><span>備考・メモ</span><input type="checkbox" id="chk-note"></label>
       <label class="chk-row"><span>現在地からの距離バッジ</span><input type="checkbox" id="chk-dist"></label>
     </div>
@@ -389,7 +402,7 @@ body.tab2 .filter-options{max-height:30dvh}
       <div class="set-sec-title">【小表示のとき】一覧の右側に表示する情報</div>
       <label class="chk-row"><span>ジャンルタグ（G1・G2）</span><input type="checkbox" id="chk-s-tags"></label>
       <label class="chk-row"><span>都道府県・市区町村・方角</span><input type="checkbox" id="chk-s-meta"></label>
-      <label class="chk-row"><span>座標（度分秒表記）</span><input type="checkbox" id="chk-s-dms"></label>
+      <label class="chk-row"><span>座標</span><input type="checkbox" id="chk-s-dms"></label>
       <label class="chk-row"><span>備考・メモ</span><input type="checkbox" id="chk-s-note"></label>
       <label class="chk-row"><span>現在地からの距離バッジ</span><input type="checkbox" id="chk-s-dist"></label>
       <div class="set-sub-note">※ 項目を減らすとカードが低くなり、増やすと高くなります。</div>
@@ -426,6 +439,9 @@ body.tab2 .filter-options{max-height:30dvh}
         <option value="left">左下</option>
         <option value="right">右下</option>
       </select>
+      <div class="set-sub-note" style="margin-top:8px">扇メニューの不透明度：<span id="fanop-val">100</span>%</div>
+      <input type="range" id="rng-fanop" min="30" max="100" step="10" style="width:100%">
+      <div class="set-sub-note">※ 数値を下げると、扇メニューが透けます。指で選んでいるアイコンだけ、くっきり表示します。</div>
       <div class="set-sub-note" style="margin-top:8px">経路を開くスワイプの向き</div>
       <select id="sel-swipedir" style="width:100%;box-sizing:border-box;background:#0b1220;border:1px solid #334155;color:#e2e8f0;border-radius:6px;padding:8px;font-size:13px">
         <option value="left">左へスワイプ</option>
@@ -546,7 +562,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     swipeDir:'left',
     routeApp:'google',
     tabMode:'auto',
-    tabSide:'left'
+    tabSide:'left',
+    coordFmt:'dms',
+    fanOpacity:100
   };
 
   const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -588,7 +606,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       const ok=document.execCommand('copy');ta.remove();return ok;
     }catch{return false;}
   };
-  const coordText=c=>c?`${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}`:'';
+  const coordText=c=>!c?'':(appSettings.coordFmt==='dec'?`${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}`:toDMS(c.lat,c.lng));
   const copyCoord=async c=>{
     if(!c){toast('座標がありません');return;}
     const ok=await copyText(coordText(c));
@@ -656,7 +674,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     swipeDir:DEF_APP_SETTINGS.swipeDir,
     routeApp:DEF_APP_SETTINGS.routeApp,
     tabMode:DEF_APP_SETTINGS.tabMode,
-    tabSide:DEF_APP_SETTINGS.tabSide
+    tabSide:DEF_APP_SETTINGS.tabSide,
+    coordFmt:DEF_APP_SETTINGS.coordFmt,
+    fanOpacity:DEF_APP_SETTINGS.fanOpacity
   };
   try{
     const savedS=JSON.parse(localStorage.getItem('spot_app_settings'));
@@ -679,6 +699,8 @@ document.addEventListener('DOMContentLoaded',()=>{
       if(savedS.routeApp==='google'||savedS.routeApp==='yahoo'||(savedS.routeApp==='apple'&&showApple))appSettings.routeApp=savedS.routeApp;
       if(savedS.tabMode==='off')appSettings.tabMode='off';else if(savedS.tabMode==='auto'||savedS.tabMode==='always')appSettings.tabMode='auto';
       if(savedS.tabSide==='left'||savedS.tabSide==='right')appSettings.tabSide=savedS.tabSide;
+      if(savedS.coordFmt==='dms'||savedS.coordFmt==='dec')appSettings.coordFmt=savedS.coordFmt;
+      if(typeof savedS.fanOpacity==='number'&&savedS.fanOpacity>=30&&savedS.fanOpacity<=100)appSettings.fanOpacity=Math.round(savedS.fanOpacity);
     }
   }catch{}
 
@@ -755,6 +777,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     $('sel-routeapp').value=appSettings.routeApp;
     $('sel-tabmode').value=appSettings.tabMode;
     $('sel-tabside').value=appSettings.tabSide;
+    $('sel-coordfmt').value=appSettings.coordFmt;
+    $('rng-fanop').value=appSettings.fanOpacity;
+    $('fanop-val').textContent=appSettings.fanOpacity;
   };
 
   $('b-size-quick').onclick=()=>{
@@ -782,7 +807,9 @@ document.addEventListener('DOMContentLoaded',()=>{
       swipeDir:DEF_APP_SETTINGS.swipeDir,
     routeApp:DEF_APP_SETTINGS.routeApp,
     tabMode:DEF_APP_SETTINGS.tabMode,
-    tabSide:DEF_APP_SETTINGS.tabSide
+    tabSide:DEF_APP_SETTINGS.tabSide,
+    coordFmt:DEF_APP_SETTINGS.coordFmt,
+    fanOpacity:DEF_APP_SETTINGS.fanOpacity
     };
     isCompactList=(appSettings.defaultSize==='small');
     saveAppSettings();
@@ -827,6 +854,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('sel-routeapp').onchange=e=>{appSettings.routeApp=e.target.value;saveAppSettings();rnd();};
   $('sel-tabmode').onchange=e=>{appSettings.tabMode=e.target.value;saveAppSettings();applyTabLayout();};
   $('sel-tabside').onchange=e=>{appSettings.tabSide=e.target.value;saveAppSettings();applyTabLayout();};
+  $('sel-coordfmt').onchange=e=>{appSettings.coordFmt=e.target.value;saveAppSettings();rnd();};
+  $('rng-fanop').oninput=e=>{appSettings.fanOpacity=+e.target.value;$('fanop-val').textContent=appSettings.fanOpacity;saveAppSettings();applyUi();};
   /* v25: 広い画面で、地図と一覧を左右に並べる */
   const mqTab=window.matchMedia('(min-width:700px) and (orientation:landscape)');
   const colRes=$('col-resizer');
@@ -1400,7 +1429,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(!pendingLL||!map)return;
     const p=map.latLngToContainerPoint(pendingLL);
     pinUI.style.left=p.x+'px';pinUI.style.top=(p.y-26)+'px';
-    $('pin-coord').textContent=`${pendingLL.lat.toFixed(6)}, ${pendingLL.lng.toFixed(6)}`;
+    $('pin-coord').textContent=coordText({lat:pendingLL.lat,lng:pendingLL.lng});
   };
   const hidePinBar=()=>{
     pendingLL=null;pinUI.style.display='none';
@@ -1690,6 +1719,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     $('b-set').style.display=appSettings.showHdrSet?'':'none';
     fan.classList.toggle('right',appSettings.fanSide==='right');
     fan.classList.toggle('left',appSettings.fanSide!=='right');
+    fan.style.setProperty('--fan-op',(appSettings.fanOpacity/100).toFixed(2));
     fanLayout();
   };
   const setHot=it=>{if(fHot===it)return;if(fHot)fHot.classList.remove('hot');fHot=it;if(it)it.classList.add('hot');};
@@ -2157,7 +2187,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       const sg1=Array.isArray(s.g1)?s.g1:(s.genre?[s.genre]:[]);
       const sg2=Array.isArray(s.g2)?s.g2:[];
       const sdir=Array.isArray(s.dir)?s.dir:(s.direction?[s.direction]:[]);
-      const dmsText=s.dms||(c?toDMS(c.lat,c.lng):'');
+      const dmsText=(appSettings.coordFmt==='dec'&&c)?coordText(c):(s.dms||(c?toDMS(c.lat,c.lng):''));
       const rl=routeLinks(s,c);
       const mapHref=rl.web;
       const appHref=rl.app;
