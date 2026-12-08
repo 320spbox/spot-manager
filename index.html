@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v31 (public) -->
+<!-- spot-manager v32 (public) -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>撮影ポイント管理</title>
@@ -369,7 +369,7 @@ body.tab2 .filter-options{max-height:30dvh}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v31）</div>
+    <div class="m-title">⚙️ アプリ設定（v32）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -391,8 +391,10 @@ body.tab2 .filter-options{max-height:30dvh}
 
     <div class="set-sec">
       <div class="set-sec-title">【大表示のとき】一覧の右側に表示する情報</div>
-      <label class="chk-row"><span>ジャンルタグ（C1・C2）</span><input type="checkbox" id="chk-tags"></label>
-      <label class="chk-row"><span>都道府県・市区町村・方角</span><input type="checkbox" id="chk-meta"></label>
+      <label class="chk-row"><span>C1（ジャンルタグ）</span><input type="checkbox" id="chk-c1"></label>
+      <label class="chk-row"><span>C2（ジャンルタグ）</span><input type="checkbox" id="chk-c2"></label>
+      <label class="chk-row"><span>都道府県・市区町村</span><input type="checkbox" id="chk-meta"></label>
+      <label class="chk-row"><span>方角</span><input type="checkbox" id="chk-dir"></label>
       <label class="chk-row"><span>座標</span><input type="checkbox" id="chk-dms"></label>
       <label class="chk-row"><span>備考・メモ</span><input type="checkbox" id="chk-note"></label>
       <label class="chk-row"><span>現在地からの距離バッジ</span><input type="checkbox" id="chk-dist"></label>
@@ -400,8 +402,10 @@ body.tab2 .filter-options{max-height:30dvh}
 
     <div class="set-sec">
       <div class="set-sec-title">【小表示のとき】一覧の右側に表示する情報</div>
-      <label class="chk-row"><span>ジャンルタグ（C1・C2）</span><input type="checkbox" id="chk-s-tags"></label>
-      <label class="chk-row"><span>都道府県・市区町村・方角</span><input type="checkbox" id="chk-s-meta"></label>
+      <label class="chk-row"><span>C1（ジャンルタグ）</span><input type="checkbox" id="chk-s-c1"></label>
+      <label class="chk-row"><span>C2（ジャンルタグ）</span><input type="checkbox" id="chk-s-c2"></label>
+      <label class="chk-row"><span>都道府県・市区町村</span><input type="checkbox" id="chk-s-meta"></label>
+      <label class="chk-row"><span>方角</span><input type="checkbox" id="chk-s-dir"></label>
       <label class="chk-row"><span>座標</span><input type="checkbox" id="chk-s-dms"></label>
       <label class="chk-row"><span>備考・メモ</span><input type="checkbox" id="chk-s-note"></label>
       <label class="chk-row"><span>現在地からの距離バッジ</span><input type="checkbox" id="chk-s-dist"></label>
@@ -547,13 +551,15 @@ document.addEventListener('DOMContentLoaded',()=>{
   const DEF_APP_SETTINGS={
     defaultSize:'large',
     fields:{
-      tags:true,
+      c1:true,
+      c2:true,
       meta:true,
+      dir:true,
       dms:true,
       note:true,
       dist:true
     },
-    fieldsSmall:{tags:true,meta:true,dms:false,note:false,dist:true},
+    fieldsSmall:{c1:true,c2:true,meta:true,dir:true,dms:false,note:false,dist:true},
     swipeRoute:true,
     openInApp:true,
     camAfter:'auto',
@@ -684,11 +690,19 @@ document.addEventListener('DOMContentLoaded',()=>{
       if(savedS.defaultSize==='small'||savedS.defaultSize==='large'){
         appSettings.defaultSize=savedS.defaultSize;
       }
+      /* v32: 旧設定（tags／meta）を、C1・C2・方角に引き継ぐ */
+      const migF=(sv,def)=>{
+        const o={...def,...sv};
+        if(sv.tags!==undefined&&sv.c1===undefined){o.c1=!!sv.tags;o.c2=!!sv.tags;}
+        if(sv.meta!==undefined&&sv.dir===undefined){o.dir=!!sv.meta;}
+        delete o.tags;
+        return o;
+      };
       if(savedS.fields&&typeof savedS.fields==='object'){
-        appSettings.fields={...DEF_APP_SETTINGS.fields,...savedS.fields};
+        appSettings.fields=migF(savedS.fields,DEF_APP_SETTINGS.fields);
       }
       if(savedS.fieldsSmall&&typeof savedS.fieldsSmall==='object'){
-        appSettings.fieldsSmall={...DEF_APP_SETTINGS.fieldsSmall,...savedS.fieldsSmall};
+        appSettings.fieldsSmall=migF(savedS.fieldsSmall,DEF_APP_SETTINGS.fieldsSmall);
       }
       if(typeof savedS.swipeRoute==='boolean')appSettings.swipeRoute=savedS.swipeRoute;
       if(typeof savedS.openInApp==='boolean')appSettings.openInApp=savedS.openInApp;
@@ -762,12 +776,10 @@ document.addEventListener('DOMContentLoaded',()=>{
     qBtn.textContent=isCompactList?'表示: 小':'表示: 大';
     $('seg-large').classList.toggle('active',appSettings.defaultSize==='large');
     $('seg-small').classList.toggle('active',appSettings.defaultSize==='small');
-    $('chk-tags').checked=!!appSettings.fields.tags;
-    $('chk-meta').checked=!!appSettings.fields.meta;
-    $('chk-dms').checked=!!appSettings.fields.dms;
-    $('chk-note').checked=!!appSettings.fields.note;
-    $('chk-dist').checked=!!appSettings.fields.dist;
-    ['tags','meta','dms','note','dist'].forEach(k=>{$('chk-s-'+k).checked=!!appSettings.fieldsSmall[k];});
+    ['c1','c2','meta','dir','dms','note','dist'].forEach(k=>{
+      $('chk-'+k).checked=!!appSettings.fields[k];
+      $('chk-s-'+k).checked=!!appSettings.fieldsSmall[k];
+    });
     $('chk-swipe').checked=!!appSettings.swipeRoute;
     $('chk-inapp').checked=!!appSettings.openInApp;
     $('sel-camafter').value=appSettings.camAfter;
@@ -839,12 +851,10 @@ document.addEventListener('DOMContentLoaded',()=>{
       rnd();
     };
   };
-  bindFieldChk('chk-tags','tags');
-  bindFieldChk('chk-meta','meta');
-  bindFieldChk('chk-dms','dms');
-  bindFieldChk('chk-note','note');
-  bindFieldChk('chk-dist','dist');
-  ['tags','meta','dms','note','dist'].forEach(k=>bindFieldChk('chk-s-'+k,k,'fieldsSmall'));
+  ['c1','c2','meta','dir','dms','note','dist'].forEach(k=>{
+    bindFieldChk('chk-'+k,k);
+    bindFieldChk('chk-s-'+k,k,'fieldsSmall');
+  });
   $('chk-swipe').onchange=e=>{appSettings.swipeRoute=e.target.checked;saveAppSettings();rnd();};
   $('chk-inapp').onchange=e=>{appSettings.openInApp=e.target.checked;saveAppSettings();};
   $('sel-camafter').onchange=e=>{appSettings.camAfter=e.target.value;saveAppSettings();};
@@ -2201,14 +2211,16 @@ document.addEventListener('DOMContentLoaded',()=>{
       const rl=routeLinks(s,c);
       const mapHref=rl.web;
       const appHref=rl.app;
-      const tagsHtml=f.tags?`
+      const tagsHtml=`
         <div class="tags">
-          ${sg1.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}
-          ${sg2.map(t=>`<span class="tag g2">${esc(t)}</span>`).join('')}
-        </div>`:'<div class="tags"></div>';
+          ${f.c1?sg1.map(t=>`<span class="tag">${esc(t)}</span>`).join(''):''}
+          ${f.c2?sg2.map(t=>`<span class="tag g2">${esc(t)}</span>`).join(''):''}
+        </div>`;
 
-      const metaText=`${s.pref||''} ${s.city||''} ${sdir.length?'｜方角:'+sdir.join('・'):''}`.trim();
-      const metaHtml=(f.meta&&metaText)?`<div class="c-meta">${esc(metaText)}</div>`:'';
+      const placeT=f.meta?`${s.pref||''} ${s.city||''}`.trim():'';
+      const dirT=(f.dir&&sdir.length)?'方角:'+sdir.join('・'):'';
+      const metaText=(placeT&&dirT)?placeT+' ｜'+dirT:(placeT||dirT);
+      const metaHtml=metaText?`<div class="c-meta">${esc(metaText)}</div>`:'';
       const dmsHtml=(f.dms&&dmsText)?`<div class="c-dms">${esc(dmsText)}</div>`:'';
       const noteHtml=(f.note&&s.note)?`<div class="c-note">${esc(s.note)}</div>`:'';
       const distBadge=(f.dist&&dist!=null)?((baseSpot&&s.id===baseSpot.id)?'<span class="c-dist">📌 基準</span>':`<span class="c-dist">📏 ${fmtDist(dist)}</span>`):'';
