@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- spot-manager v33 (public) -->
+<!-- spot-manager v34 (public) -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>SHOT-MAP</title>
@@ -369,7 +369,7 @@ body.tab2 .filter-options{max-height:30dvh}
 <!-- アプリ設定モーダル -->
 <div class="modal" id="set-m">
   <div class="m-box">
-    <div class="m-title">⚙️ アプリ設定（v33）</div>
+    <div class="m-title">⚙️ アプリ設定（v34）</div>
 
     <div class="set-sec">
       <div class="set-sec-title">デフォルトの一覧表示サイズ（起動時に適用）</div>
@@ -1341,12 +1341,15 @@ document.addEventListener('DOMContentLoaded',()=>{
     let jid=null;
     const remote={spots:[],deleted:[]};
     const rmap=new Map();
+    /* v34: ドライブから消えた写真（ハッシュ）の記録 */
+    const missing=new Set();
     for(const [i,fo] of folders.entries()){
       const j=await findOne(`name='spots.json' and '${fo.id}' in parents and trashed=false`);
       if(i===0)jid=j;
       if(!j)continue;
       let d;try{d=await (await gf(`${DAPI}/${j}?alt=media`)).json();}catch{continue;}
       (d.deleted||[]).forEach(t=>remote.deleted.push(t));
+      (Array.isArray(d.missing)?d.missing:[]).forEach(h=>{if(typeof h==='string')missing.add(h);});
       (d.spots||[]).forEach(x=>{if(x&&x.uid){const p=rmap.get(x.uid);if(!p||(x.updatedAt||0)>(p.updatedAt||0))rmap.set(x.uid,x);}});
     }
     remote.spots=[...rmap.values()];
@@ -1359,30 +1362,44 @@ document.addEventListener('DOMContentLoaded',()=>{
     loc.forEach(x=>{if(!x.uid){x.uid=newUid();x.updatedAt=now;x.dirty=1;}L.set(x.uid,x);});
     (remote.spots||[]).forEach(x=>{if(x&&x.uid)R.set(x.uid,x);});
     const out=[],toPut=[],toDel=[];
+    const missNames=[];let reUp=0;
     for(const u of new Set([...L.keys(),...R.keys()])){
       const l=L.get(u),r=R.get(u),tb=tombs.get(u);
       const lt=l?(l.updatedAt||0):-1,rt=r?(r.updatedAt||0):-1;
       if(tb&&tb>=Math.max(lt,rt)){if(l)toDel.push(l.id);continue;}
       if(l&&lt>=rt){
-        const imgs=[];
+        const imgs=[];let reImg=false;
         for(const d of (l.images||[])){
           const h=hashStr(d);
-          let ex=(l.imgs||[]).find(m=>m.h===h)||((r&&r.imgs)||[]).find(m=>m.h===h);
-          if(!ex){drvSt('画像を送信中… '+l.name);ex={h,id:await upFile(`img_${h}.jpg`,await (await fetch(d)).blob(),fid)};}
+          let ex=missing.has(h)?null:((l.imgs||[]).find(m=>m.h===h)||((r&&r.imgs)||[]).find(m=>m.h===h));
+          if(!ex){
+            drvSt((missing.has(h)?'消えた写真を送り直し中… ':'画像を送信中… ')+l.name);
+            ex={h,id:await upFile(`img_${h}.jpg`,await (await fetch(d)).blob(),fid)};
+            if(missing.has(h)){missing.delete(h);reUp++;reImg=true;}
+          }
           imgs.push({h,id:ex.id});
         }
         l.imgs=imgs;
-        if(l.dirty||!r||rt<lt){delete l.dirty;toPut.push(l);}
+        if(l.dirty||!r||rt<lt||reImg){delete l.dirty;toPut.push(l);}
         const {id,images,dirty,...rest}=l;out.push(rest);
       }else{
         const have=new Map();((l&&l.images)||[]).forEach(d=>have.set(hashStr(d),d));
-        const images=[];
+        const images=[];let lack=false;
         for(const m of (r.imgs||[])){
           let d=have.get(m.h);
-          if(!d){drvSt('画像を受信中… '+r.name);d=await blobToDataUrl(await (await gf(`${DAPI}/${m.id}?alt=media`)).blob());}
+          if(!d){
+            drvSt('画像を受信中… '+r.name);
+            try{d=await blobToDataUrl(await (await gf(`${DAPI}/${m.id}?alt=media`)).blob());}
+            catch(err){
+              if(!/Drive 404/.test((err&&err.message)||''))throw err;
+              missing.add(m.h);lack=true;continue;
+            }
+          }
           images.push(d);
         }
         const rec={...r,images};if(l)rec.id=l.id;
+        /* v34: 写真が足りないときは、次の同期でもう一度ドライブから受け取る */
+        if(lack){rec.updatedAt=(r.updatedAt||0)-1;missNames.push(r.name||'名称未設定');}
         toPut.push(rec);out.push(r);
       }
     }
@@ -1391,12 +1408,20 @@ document.addEventListener('DOMContentLoaded',()=>{
       toDel.forEach(i=>st.delete(i));toPut.forEach(o=>st.put(o));
       tx.oncomplete=res;tx.onerror=()=>rej(new Error('端末内の保存に失敗しました'));
     });
-    const body=new Blob([JSON.stringify({version:1,updatedAt:now,spots:out,deleted:[...tombs].map(([uid,at])=>({uid,at}))})],{type:'application/json'});
+    const used=new Set();out.forEach(o=>(o.imgs||[]).forEach(m=>used.add(m.h)));
+    const missOut=[...missing].filter(h=>used.has(h));
+    const body=new Blob([JSON.stringify({version:1,updatedAt:now,spots:out,deleted:[...tombs].map(([uid,at])=>({uid,at})),missing:missOut})],{type:'application/json'});
     if(jid)await gf(`${UAPI}/${jid}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body});
     else await upFile('spots.json',body,fid);
     try{localStorage.removeItem('spot_tombs');}catch{}
     load();
-    drvSt(`同期しました（${out.length}件）｜フォルダ${folders.length}個（最も古い1つに保存）｜${new Date().toLocaleString('ja-JP')}`);
+    let msg=`同期しました（${out.length}件）｜フォルダ${folders.length}個（最も古い1つに保存）｜${new Date().toLocaleString('ja-JP')}`;
+    if(reUp)msg+=`｜消えていた写真を${reUp}枚、送り直しました`;
+    if(missNames.length){
+      msg+=`｜ドライブに写真が見つからなかったポイント：${[...new Set(missNames)].join('、')}（写真を持っている端末で同期すると、送り直されます）`;
+      alert('一部の写真が、Googleドライブに見つかりませんでした。\n\n'+[...new Set(missNames)].join('\n')+'\n\n写真を持っている端末（例：スマホ）で「同期する」を押すと、写真が送り直されます。そのあと、この端末でもう一度同期してください。');
+    }
+    drvSt(msg);
   };
   $('i-gcid').value=localStorage.getItem('spot_gcid')||'';
   $('b-sync').onclick=async()=>{
